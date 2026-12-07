@@ -566,7 +566,7 @@ const ART = (() => {
 
   /* ambient particles (screen space, stateless) */
   function drawAmbient(ctx, themeName, cam, VW, VH, t) {
-    const k = THEMES[themeName].amb; if (!k) return;
+    const k = (THEMES[themeName] || {}).amb || themeName; if (!k) return;
     const N = { snow: 55, pollen: 26, leaves: 16, spores: 30, dust: 30, embers: 34, fireflies: 22, sparkle: 26 }[k] || 0;
     for (let i = 0; i < N; i++) {
       const h1 = hash1(i * 3.7), h2 = hash1(i * 9.1), h3 = hash1(i * 1.9), par = 0.6 + h3 * 0.8;

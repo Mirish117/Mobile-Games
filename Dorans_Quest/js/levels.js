@@ -58,7 +58,7 @@ class LB {
 
 const LEVELS = {
   /* ───────────── WORLD 1: MEADOWMERE ───────────── */
-  '1-1': { name: 'Lamplight Meadow', theme: 'meadow', w: 200, build(b) {
+  '1-1': { name: "Wanderer's Path", style: 'forest', w: 200, build(b) {
     b.terrain(0, 13, 'f18 u2 f7 d2 f6 g3 f7 u3 f6 d1 f5 d2 f8 g3 f7 u2 f4 u2 f9 d4 f10 f3 f5 u1 f6 d1 f8 u3 f8 d3').fillTo(199);
     b.s(111, 13, '---'); b.s(111, 14, 'www');
     b.deco(3, 'house'); b.deco(10, 'house'); b.deco(14, 'lamp'); b.deco(16, 'sign');
@@ -86,7 +86,7 @@ const LEVELS = {
     b.deco(182, 'bush', 0); b.on(186, 'G');
   } },
 
-  '1-2': { name: 'Glowshroom Hollow', theme: 'grotto', w: 200, build(b) {
+  '1-2': { name: 'Mossy Hollow', style: 'grove', w: 200, build(b) {
     b.terrain(0, 12, 'f12 d1 f6 u2 f5 w4 f6 u3 f8 d2 f4 g4 f6 d1 f10 u2 f6 w4 f8 u1 f6 d2 f10 u2 f10 d2 f8 w3 f6 u2 f8 d2 f10 g3 f8').fillTo(199);
     b.ceil(0, 180, 2, '#');
     for (const x of [30, 58, 88, 132, 160]) b.box(x, 2, x + 1, 3, '#');
@@ -112,7 +112,7 @@ const LEVELS = {
     b.on(188, 'G');
   } },
 
-  '1-3': { name: 'Canopy Climb', theme: 'forest', w: 190, build(b) {
+  '1-3': { name: 'Canopy Climb', style: 'forest', w: 190, build(b) {
     b.ground(0, 12); b.ground(172, 189);
     b.e(3, '@');
     b.tree(15, 10, 4); b.coins(15, 9, 4);
@@ -141,7 +141,7 @@ const LEVELS = {
     b.e(181, 'G');
   } },
 
-  '1-4': { name: 'Bramble Hills', theme: 'meadow', w: 210, build(b) {
+  '1-4': { name: 'Bramble Hills', style: 'forest', w: 210, build(b) {
     b.terrain(0, 13, 'f12 u3 f5 d3 f3 u2 f4 d2 f6 u4 f4 d4 f6 g3 f6 u2 f8 d2 f4 u3 f6 d3 f6 g3 f6 u2 f10 d2 f8 u3 f6 d1 f4 d2 f6 g3 f5 u2 f6 d2 f6').fillTo(209);
     b.e(4, '@');
     b.above(7, 4, '?M?');
@@ -166,7 +166,7 @@ const LEVELS = {
     b.on(196, 'G');
   } },
 
-  '1-S': { name: 'Glimmer Grotto', theme: 'grotto', w: 180, secret: true, build(b) {
+  '1-S': { name: 'Glimmer Grotto', style: 'grove', w: 180, secret: true, build(b) {
     b.terrain(0, 12, 'f10 g4 f3 g4 f3 g4 f3 g4 f8 u2 f6 w6 f6 d2 f10 g5 f8 u3 f6 d3 f12 g4 f4 g4 f10').fillTo(179);
     b.ceil(0, 165, 2, '#');
     b.e(3, '@');
@@ -189,7 +189,7 @@ const LEVELS = {
     b.on(170, 'G');
   } },
 
-  '1-C': { name: "Grubble's Bog Keep", theme: 'bogcastle', w: 150, arena: 120, boss: 0, build(b) {
+  '1-C': { name: "Warlord's Camp", style: 'grove', w: 150, arena: 120, boss: 0, build(b) {
     b.ground(0, 149, 13, '#'); b.ceil(0, 149, 2, '#');
     b.lava(16, 19); b.lava(32, 36); b.lava(66, 71); b.lava(104, 108);
     b.e(3, '@');
@@ -212,7 +212,7 @@ const LEVELS = {
   } },
 
   /* ───────────── WORLD 2: SUNSCORCH DUNES ───────────── */
-  '2-1': { name: 'Dune Sea', theme: 'dunes', w: 210, build(b) {
+  '2-1': { name: 'Fallen Walls', style: 'ruins', w: 210, build(b) {
     b.terrain(0, 13, 'f12 u2 f4 d2 f4 u3 f6 d3 w3 f5 u4 f6 d2 f4 d2 f6 g4 f6 u2 f8 d2 f6 w4 f6 u3 f5 d1 f4 d2 f8 u2 f10 d2 f12').fillTo(209);
     b.e(4, '@'); b.deco(8, 'palm'); b.deco(10, 'sign');
     b.above(15, 4, '?M?');
@@ -236,7 +236,7 @@ const LEVELS = {
     b.deco(190, 'palm'); b.on(196, 'G');
   } },
 
-  '2-2': { name: 'Sunken Temple', theme: 'temple', w: 200, build(b) {
+  '2-2': { name: 'Sunken Halls', style: 'halls', w: 200, build(b) {
     b.ground(0, 199); b.ceil(0, 176, 2);
     b.hole(54, 57); b.lava(90, 95); b.lava(130, 132); b.lava(136, 138);
     b.e(3, '@');
@@ -261,7 +261,7 @@ const LEVELS = {
     b.e(186, 'G');
   } },
 
-  '2-3': { name: 'Canyon Cliffs', theme: 'canyon', w: 200, build(b) {
+  '2-3': { name: 'Waterfall Cliffs', style: 'ruins', w: 200, build(b) {
     b.ground(0, 199);
     b.ground(12, 18, 11); b.ground(19, 25, 9); b.ground(30, 36, 9); b.ground(37, 45, 11);
     b.ground(88, 92, 10); b.ground(96, 100, 8); b.ground(104, 108, 10);
@@ -286,7 +286,7 @@ const LEVELS = {
     b.e(188, 'G');
   } },
 
-  '2-4': { name: 'Mirage Mesa', theme: 'dusk', w: 200, build(b) {
+  '2-4': { name: 'Skyward Ruins', style: 'ruins', w: 200, build(b) {
     b.ground(0, 10); b.ground(186, 199);
     b.e(3, '@');
     b.s(13, 10, '---');
@@ -314,7 +314,7 @@ const LEVELS = {
     b.e(192, 'G');
   } },
 
-  '2-S': { name: "Pharaoh's Vault", theme: 'temple', w: 170, secret: true, build(b) {
+  '2-S': { name: 'Forgotten Vault', style: 'halls', w: 170, secret: true, build(b) {
     b.ground(0, 169); b.ceil(0, 169, 2);
     b.lava(38, 46); b.lava(68, 79); b.lava(118, 121);
     b.e(3, '@');
@@ -338,7 +338,7 @@ const LEVELS = {
     b.e(160, 'G');
   } },
 
-  '2-C': { name: "Cindertusk's Forge", theme: 'forge', w: 160, arena: 120, boss: 1, build(b) {
+  '2-C': { name: "Wyvern's Roost", style: 'halls', w: 160, arena: 120, boss: 1, build(b) {
     b.ground(0, 159, 13, '#'); b.ceil(0, 159, 2, '#');
     b.lava(14, 17); b.lava(33, 40); b.lava(86, 97);
     b.e(3, '@');
@@ -358,7 +358,7 @@ const LEVELS = {
   } },
 
   /* ───────────── WORLD 3: FROSTPEAK ───────────── */
-  '3-1': { name: 'Snowdrift Slopes', theme: 'snow', w: 210, build(b) {
+  '3-1': { name: 'Castle Approach', style: 'castle', w: 210, build(b) {
     b.terrain(0, 12, 'f10 u2 f6 d3 f6 i8 u3 f4 d2 f4 d1 f6 g3 f5 u4 f6 d4 i6 f4 g4 f6 u2 f8 d2 i8 f6 u3 f6 d1 f4 d2 f10').fillTo(209);
     b.e(3, '@');
     b.above(14, 4, '?M?');
@@ -379,7 +379,7 @@ const LEVELS = {
     b.on(195, 'G');
   } },
 
-  '3-2': { name: 'Crystal Caverns', theme: 'icecave', w: 200, build(b) {
+  '3-2': { name: 'The Crypts', style: 'crypt', w: 200, build(b) {
     b.ground(0, 199); b.ceil(0, 175, 2);
     b.ground(14, 26, 13, 'I'); b.ground(126, 140, 13, 'I');
     b.hole(44, 47); b.lava(74, 83); b.hole(98, 99); b.hole(102, 103); b.hole(106, 109);
@@ -402,7 +402,7 @@ const LEVELS = {
     b.e(185, 'G');
   } },
 
-  '3-3': { name: 'Cloudreach', theme: 'cloud', w: 210, build(b) {
+  '3-3': { name: 'Battlements', style: 'castle', w: 210, build(b) {
     b.ground(0, 10); b.ground(196, 209);
     b.e(3, '@');
     b.s(13, 10, '----');
@@ -431,7 +431,7 @@ const LEVELS = {
     b.e(202, 'G');
   } },
 
-  '3-4': { name: 'Avalanche Pass', theme: 'snow', w: 220, build(b) {
+  '3-4': { name: 'Haunted Gallery', style: 'castle', w: 220, build(b) {
     b.ground(0, 219);
     b.ground(22, 36, 13, 'I'); b.ground(58, 62, 10); b.ground(66, 70, 10); b.ground(116, 130, 13, 'I');
     b.hole(55, 57); b.hole(63, 65); b.hole(139, 142);
@@ -453,7 +453,7 @@ const LEVELS = {
     b.e(210, 'G');
   } },
 
-  '3-S': { name: 'Aurora Sanctum', theme: 'night', w: 200, secret: true, build(b) {
+  '3-S': { name: 'Moonlit Spire', style: 'castle', w: 200, secret: true, build(b) {
     b.ground(0, 10); b.ground(186, 199);
     b.e(3, '@');
     b.s(12, 10, 'n'); b.s(16, 9, 'n'); b.s(20, 8, 'n'); b.coins(12, 8, 11);
@@ -478,7 +478,7 @@ const LEVELS = {
     b.e(193, 'G');
   } },
 
-  '3-C': { name: "Morvax's Citadel", theme: 'citadel', w: 180, arena: 130, boss: 2, build(b) {
+  '3-C': { name: "Necromancer's Throne", style: 'crypt', w: 180, arena: 130, boss: 2, build(b) {
     b.ground(0, 179, 13, '#'); b.ceil(0, 179, 2, '#');
     b.lava(13, 18); b.lava(38, 45); b.lava(72, 85); b.lava(114, 117);
     b.e(3, '@');
@@ -500,67 +500,49 @@ const LEVELS = {
 
 /* Overworld maps. Node coordinates are in a 400x200 map space. */
 const WORLDS = [
-  { name: 'Meadowmere', theme: 'grass', land: '#7ccf6a', land2: '#5fb35a', sea: '#4aa3df', deco: 'tree',
+  { name: 'Enchanted Forest', scene: 'scene_forest',
     nodes: [
-      { id: 'w1s', type: 'start', x: 30, y: 160 },
-      { id: '1-1', type: 'level', x: 85, y: 160 },
-      { id: '1-2', type: 'level', x: 140, y: 160 },
-      { id: 'w1h', type: 'shop', x: 210, y: 160 },
-      { id: '1-3', type: 'level', x: 140, y: 100 },
-      { id: '1-4', type: 'level', x: 210, y: 100 },
-      { id: '1-S', type: 'secret', x: 210, y: 40, need: 8 },
-      { id: '1-C', type: 'castle', x: 290, y: 100 },
-      { id: 'w1n', type: 'next', x: 360, y: 100 },
-    ],
+      { id: 'w1s', type: 'start', x: 30, y: 160 }, { id: '1-1', type: 'level', x: 85, y: 160 }, { id: '1-2', type: 'level', x: 140, y: 160 },
+      { id: 'w1h', type: 'shop', x: 210, y: 160 }, { id: '1-3', type: 'level', x: 140, y: 100 }, { id: '1-4', type: 'level', x: 210, y: 100 },
+      { id: '1-S', type: 'secret', x: 210, y: 45, need: 8 }, { id: '1-C', type: 'castle', x: 290, y: 100 }, { id: 'w1n', type: 'next', x: 360, y: 100 }],
     edges: [['w1s', '1-1'], ['1-1', '1-2'], ['1-2', 'w1h'], ['1-2', '1-3'], ['1-3', '1-4'], ['1-4', '1-S'], ['1-4', '1-C'], ['1-C', 'w1n']] },
-  { name: 'Sunscorch Dunes', theme: 'desert', land: '#f0cf86', land2: '#ddb062', sea: '#3d8fc8', deco: 'cactus',
+  { name: 'Ruined Kingdom', scene: 'scene_ruins',
     nodes: [
-      { id: 'w2s', type: 'start', x: 30, y: 60 },
-      { id: '2-1', type: 'level', x: 90, y: 60 },
-      { id: 'w2h', type: 'shop', x: 90, y: 125 },
-      { id: '2-2', type: 'level', x: 160, y: 60 },
-      { id: '2-3', type: 'level', x: 160, y: 125 },
-      { id: '2-4', type: 'level', x: 235, y: 125 },
-      { id: '2-S', type: 'secret', x: 235, y: 175, need: 24 },
-      { id: '2-C', type: 'castle', x: 310, y: 125 },
-      { id: 'w2n', type: 'next', x: 370, y: 125 },
-    ],
+      { id: 'w2s', type: 'start', x: 30, y: 60 }, { id: '2-1', type: 'level', x: 90, y: 60 }, { id: 'w2h', type: 'shop', x: 90, y: 125 },
+      { id: '2-2', type: 'level', x: 160, y: 60 }, { id: '2-3', type: 'level', x: 160, y: 125 }, { id: '2-4', type: 'level', x: 235, y: 125 },
+      { id: '2-S', type: 'secret', x: 235, y: 175, need: 24 }, { id: '2-C', type: 'castle', x: 310, y: 125 }, { id: 'w2n', type: 'next', x: 370, y: 125 }],
     edges: [['w2s', '2-1'], ['2-1', 'w2h'], ['2-1', '2-2'], ['2-2', '2-3'], ['2-3', '2-4'], ['2-4', '2-S'], ['2-4', '2-C'], ['2-C', 'w2n']] },
-  { name: 'Frostpeak', theme: 'snow', land: '#e6f1fb', land2: '#c6dcef', sea: '#2f6fa8', deco: 'pine',
+  { name: 'Dread Castle', scene: 'bg_castle',
     nodes: [
-      { id: 'w3s', type: 'start', x: 30, y: 170 },
-      { id: '3-1', type: 'level', x: 85, y: 170 },
-      { id: '3-2', type: 'level', x: 85, y: 105 },
-      { id: '3-3', type: 'level', x: 160, y: 105 },
-      { id: 'w3h', type: 'shop', x: 160, y: 170 },
-      { id: '3-4', type: 'level', x: 235, y: 105 },
-      { id: '3-S', type: 'secret', x: 235, y: 40, need: 40 },
-      { id: '3-C', type: 'castle', x: 320, y: 105 },
-    ],
+      { id: 'w3s', type: 'start', x: 30, y: 170 }, { id: '3-1', type: 'level', x: 85, y: 170 }, { id: '3-2', type: 'level', x: 85, y: 105 },
+      { id: '3-3', type: 'level', x: 160, y: 105 }, { id: 'w3h', type: 'shop', x: 160, y: 170 }, { id: '3-4', type: 'level', x: 235, y: 105 },
+      { id: '3-S', type: 'secret', x: 235, y: 45, need: 40 }, { id: '3-C', type: 'castle', x: 320, y: 105 }],
     edges: [['w3s', '3-1'], ['3-1', '3-2'], ['3-2', '3-3'], ['3-3', 'w3h'], ['3-3', '3-4'], ['3-4', '3-S'], ['3-4', '3-C']] },
 ];
 
 const BOSSES = [
-  { name: 'Grubble the Bog Brute', hp: 12, color: '#6b8f3a', dark: '#3f5a1f', belly: '#c9d98a' },
-  { name: 'Cindertusk', hp: 14, color: '#c2502c', dark: '#7a2614', belly: '#ffcf7a' },
-  { name: 'Morvax the Bog King', hp: 20, color: '#5b3d8a', dark: '#2e1b4f', belly: '#b9a0e6' },
+  { name: 'The Warlord', hp: 12 },
+  { name: 'Ancient Wyvern', hp: 14 },
+  { name: 'The Necromancer', hp: 16 },
 ];
 
 const UPGRADES = [
+  { id: 'hearts', name: 'Heart Vessel', icon: '❤️', desc: '+1 maximum heart.', costs: [80, 200] },
+  { id: 'blade', name: 'Sharpened Blade', icon: '🗡️', desc: 'Your sword deals double damage.', costs: [250] },
+  { id: 'dash', name: 'Swift Dash', icon: '💨', desc: 'Dash again much sooner.', costs: [150] },
   { id: 'boots', name: 'Spring Boots', icon: '👢', desc: 'Jump higher.', costs: [60, 160] },
   { id: 'magnet', name: 'Coin Magnet', icon: '🧲', desc: 'Pull in nearby coins.', costs: [50, 120, 240] },
   { id: 'wind', name: 'Wind Boots', icon: '🌀', desc: 'Jump again in mid-air.', costs: [300] },
-  { id: 'pouch', name: 'Ember Pouch', icon: '🔥', desc: 'Throw 3 fireballs at once instead of 2.', costs: [120] },
-  { id: 'acorn', name: 'Lucky Acorn', icon: '🌰', desc: 'Come back Big after losing a life.', costs: [200] },
-  { id: 'scarf', name: 'Guardian Scarf', icon: '🧣', desc: 'Blocks the first hit in every level.', costs: [350] },
+  { id: 'scarf', name: 'Iron Pauldron', icon: '🛡️', desc: 'Blocks the first hit in every level.', costs: [350] },
+  { id: 'acorn', name: 'Phoenix Feather', icon: '🔥', desc: 'Rise again once per level when you fall to 0 hearts.', costs: [400] },
 ];
 
 const SHOP_ITEMS = [
-  { id: 'berry', name: 'Grow Berry', icon: 'berry', desc: 'Become Big Doran.', cost: 20 },
-  { id: 'flower', name: 'Ember Flower', icon: 'flower', desc: 'Throw fireballs.', cost: 45 },
-  { id: 'feather', name: 'Feather Cloak', icon: 'feather', desc: 'Glide, tail-spin and fly.', cost: 70 },
-  { id: 'star', name: 'Star Seed', icon: 'star', desc: 'Start a level invincible.', cost: 90 },
-  { id: 'life', name: 'Life Berry', icon: 'life', desc: '+1 life right now.', cost: 100 },
+  { id: 'heart', name: 'Health Potion', icon: 'potred', desc: 'Start your next level with +1 bonus heart.', cost: 30 },
+  { id: 'flower', name: 'Arcane Elixir', icon: 'potblue', desc: 'Your sword fires magic slashes.', cost: 45 },
+  { id: 'feather', name: 'Wind Elixir', icon: 'potgreen', desc: 'Double jump, glide, and fly at full speed.', cost: 70 },
+  { id: 'star', name: 'Emerald Ward', icon: 'gemgreen', desc: 'Start a level invincible.', cost: 90 },
+  { id: 'life', name: 'Heartstone', icon: 'gemred', desc: '+1 life right now.', cost: 100 },
 ];
 
 if (typeof module !== 'undefined') module.exports = { LB, LEVELS, WORLDS, BOSSES, UPGRADES, SHOP_ITEMS, ROWS, ENT_CHARS };

@@ -1,31 +1,32 @@
 'use strict';
 /* Doran's Quest: app shell (saves, input, screens, shop, HUD, main loop). */
-const SAVE_KEY = 'dorans-quest-v1';
+const SAVE_KEY = 'dorans-quest-v2';
 const $ = (id) => document.getElementById(id);
 const LEVEL_WORLD = (id) => +id[0] - 1;
 const totalRunes = () => Object.keys(LEVELS).length * 3;
 
 function defSave() {
   return { v: 1, started: false, lives: 5, coins: 0, power: 0, world: 0, node: 'w1s', unlocked: 0, cleared: {}, runes: {},
-    upg: { boots: 0, magnet: 0, wind: 0, pouch: 0, acorn: 0, scarf: 0 }, bag: [], cards: [], star: false, won: false,
+    upg: { hearts: 0, blade: 0, dash: 0, boots: 0, magnet: 0, wind: 0, acorn: 0, scarf: 0 }, bag: [], cards: [], star: false, bonusHeart: false, won: false,
     stats: { enemies: 0, deaths: 0 }, sfx: true, music: true, controls: 'stick' };
 }
 
 /* ── input: keyboard, touch, gamepad ── */
 const Input = {
-  keys: {}, touch: { left: false, right: false, jump: false, run: false, act: false }, prev: {},
+  keys: {}, touch: { left: false, right: false, jump: false, run: false, act: false, dash: false }, prev: {},
   read() {
     const k = this.keys, t = this.touch, g = this.pad();
     const c = {
       left: !!(k.ArrowLeft || k.KeyA || t.left || g.left), right: !!(k.ArrowRight || k.KeyD || t.right || g.right),
       up: !!(k.ArrowUp || k.KeyW || g.up), down: !!(k.ArrowDown || k.KeyS || g.down),
       jump: !!(k.Space || k.KeyZ || k.KeyK || k.ArrowUp || k.KeyW || t.jump || g.jump),
-      run: !!(k.KeyX || k.ShiftLeft || k.ShiftRight || k.KeyJ || t.run || t.act || g.run),
-      act: !!(k.KeyX || k.KeyJ || t.act || g.run),
+      run: !!(t.run),
+      act: !!(k.KeyX || k.KeyJ || t.act || g.act),
+      dash: !!(k.KeyC || k.KeyL || k.ShiftLeft || k.ShiftRight || t.dash || g.dash),
       enter: !!(k.Space || k.KeyZ || k.KeyK || k.Enter || g.jump),
       start: !!(k.Escape || k.KeyP || g.start),
     };
-    for (const n of ['left', 'right', 'up', 'down', 'jump', 'run', 'act', 'enter', 'start']) c[n + 'P'] = c[n] && !this.prev[n];
+    for (const n of ['left', 'right', 'up', 'down', 'jump', 'run', 'act', 'dash', 'enter', 'start']) c[n + 'P'] = c[n] && !this.prev[n];
     c.runP = c.actP;
     c.startP = c.startP || (k.Enter && !this.prev.enterKey && App.state === 'level');
     c.enterKey = !!k.Enter;
@@ -36,7 +37,7 @@ const Input = {
     if (!gp) return o;
     const b = (i) => gp.buttons[i] && gp.buttons[i].pressed;
     o.left = gp.axes[0] < -0.4 || b(14); o.right = gp.axes[0] > 0.4 || b(15); o.up = gp.axes[1] < -0.5 || b(12); o.down = gp.axes[1] > 0.5 || b(13);
-    o.jump = b(0); o.run = b(2) || b(1) || b(3); o.start = b(9);
+    o.jump = b(0); o.act = b(2) || b(3); o.dash = b(1) || b(5) || b(7); o.start = b(9);
     return o;
   },
 };
@@ -50,11 +51,6 @@ const App = {
     this.save = this.load();
     AUDIO.setSfx(this.save.sfx); AUDIO.setMusic(this.save.music);
     this.map = new WorldMap(this);
-    ['berry', 'flower', 'feather', 'star', 'life', 'shard'].forEach(k => this.icons[k] = ART.icon('i' + k, 64, (c) => ACT.item(c, k, -8, -8, 0)));
-    this.icons.coin = ART.icon('coin', 64, (c) => ACT.coin(c, 0, 0, 0, 1.5));
-    this.icons.rune = ART.icon('rune', 64, (c) => { c.scale(1.05, 1.05); ACT.rune(c, 0, 0, 0, false); });
-    this.icons.doran = ART.icon('doran', 64, (c) => { c.scale(1.45, 1.45); c.translate(-0.5, 19.5); ACT.doran(c, { x: 0, y: 0, big: true, face: 1, power: 0, t: 0, onGround: true, vx: 0, vy: 0, phase: 0, sq: 0, spin: 0, fly: 0 }); });
-    this.icons.hero = ART.icon('hero', 160, (c) => { c.translate(0, 9); c.scale(0.62, 0.62); ACT.doran(c, { x: 0, y: 0, big: true, face: 1, power: 0, t: 0, onGround: true, vx: 0, vy: 0, phase: 0, sq: 0, spin: 0, fly: 0 }); });
     this.resize(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
     this.bindInput();
     $('panel').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) this.act(b.dataset.act, b.dataset.arg); });
@@ -63,7 +59,7 @@ const App = {
     $('title').addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b) this.act(b.dataset.act, b.dataset.arg); });
     $('pauseBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); AUDIO.init(); if (this.state === 'level' && !this.run.dead && !this.run.clear) this.togglePause(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'level' && !this.paused && this.run && !this.run.clear && !this.run.dead) this.togglePause(); });
-    this.showTitle();
+    SPR.load(() => { this.makeIcons(); this.showTitle(); $('loading').classList.add('hidden'); });
     let last = performance.now(), acc = 0;
     const loop = (t) => {
       acc += Math.min(100, t - last); last = t;
@@ -74,6 +70,16 @@ const App = {
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
   },
 
+  makeIcons() {
+    const I = this.icons;
+    for (const [k, key] of Object.entries({ heart: 'potred', flower: 'potblue', feather: 'potgreen', star: 'gemgreen', life: 'gemred', shard: 'runestone', coin: 'coin', rune: 'gemblue', potred: 'potred', potblue: 'potblue', potgreen: 'potgreen', gemgreen: 'gemgreen', gemred: 'gemred' })) I[k] = SPR.icon(key, 0, 64);
+    I.doran = 'assets/portrait.jpg';
+    const hc = (fill) => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.translate(32, 34); x.scale(2.6, 2.6);
+      x.beginPath(); x.moveTo(0, 9); x.bezierCurveTo(-14, 0, -10, -12, 0, -5); x.bezierCurveTo(10, -12, 14, 0, 0, 9); x.closePath();
+      if (fill) { const g = x.createLinearGradient(0, -10, 0, 9); g.addColorStop(0, '#ff7a8a'); g.addColorStop(1, '#c41f3a'); x.fillStyle = g; x.fill(); x.fillStyle = 'rgba(255,255,255,0.55)'; x.beginPath(); x.ellipse(-4, -4, 2.4, 1.6, -0.5, 0, 7); x.fill(); }
+      x.lineWidth = 1.4; x.strokeStyle = fill ? '#5a0a18' : 'rgba(255,255,255,0.45)'; x.stroke(); return c.toDataURL(); };
+    I.heartFull = hc(true); I.heartEmpty = hc(false);
+  },
   load() {
     try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const d = JSON.parse(raw), s = Object.assign(defSave(), d); s.upg = Object.assign(defSave().upg, d.upg || {}); s.stats = Object.assign(defSave().stats, d.stats || {}); return s; } } catch (e) { }
     return defSave();
@@ -100,12 +106,12 @@ const App = {
     addEventListener('blur', () => { Input.keys = {}; });
     document.addEventListener('pointerdown', () => AUDIO.init(), { capture: true });
     const pad = $('touch'), pts = new Map();
-    const stick = $('stick'), knob = $('knob'), a = $('tbA'), b = $('tbB'), bl = $('tbL'), br = $('tbR');
+    const stick = $('stick'), knob = $('knob'), a = $('tbA'), b = $('tbB'), dB = $('tbD'), bl = $('tbL'), br = $('tbR');
     let stickId = null, sx = 0, sy = 0;
     const recompute = () => {
-      const t = Input.touch; t.left = t.right = t.jump = t.run = t.act = false;
-      const W = innerWidth, rb = b.getBoundingClientRect();
-      const cB = [rb.left + rb.width / 2, rb.top + rb.height / 2], rB = rb.width / 2 + 14;
+      const t = Input.touch; t.left = t.right = t.jump = t.run = t.act = t.dash = false;
+      const W = innerWidth, rb = b.getBoundingClientRect(), rd = dB.getBoundingClientRect();
+      const cB = [rb.left + rb.width / 2, rb.top + rb.height / 2], rB = rb.width / 2 + 12, cD = [rd.left + rd.width / 2, rd.top + rd.height / 2], rD = rd.width / 2 + 12;
       const buttons = this.save.controls === 'buttons';
       for (const [id, p] of pts) {
         if (p.x < W * 0.45) {
@@ -119,13 +125,13 @@ const App = {
             stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; knob.style.transform = `translate(${dx}px,0)`;
           }
         } else {
-          if (Math.hypot(p.x - cB[0], p.y - cB[1]) < rB) t.act = true; else t.jump = true;
+          if (Math.hypot(p.x - cB[0], p.y - cB[1]) < rB) t.act = true; else if (Math.hypot(p.x - cD[0], p.y - cD[1]) < rD) t.dash = true; else t.jump = true;
         }
       }
       if (stickId !== null && !pts.has(stickId)) stickId = null;
       stick.classList.toggle('on', stickId !== null);
       if (stickId === null) knob.style.transform = '';
-      a.classList.toggle('on', t.jump); b.classList.toggle('on', t.act);
+      a.classList.toggle('on', t.jump); b.classList.toggle('on', t.act); dB.classList.toggle('on', t.dash);
       bl.classList.toggle('on', t.left); br.classList.toggle('on', t.right);
     };
     pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { pad.setPointerCapture(e.pointerId); } catch (_) { } recompute(); });
@@ -152,16 +158,15 @@ const App = {
       if (this.panelOpen) { if (inp.startP) { this.closePanel(); this.mapChanged(); } }
       else if (inp.startP) this.act('menu');
       else this.map.update(inp);
-    } else if (this.state === 'title') {
-      if (this.demo) { this.demo.frame++; this.demo.cam = (this.demo.cam + 0.5) % (this.demo.w * TS - this.demo.vw - 1); }
     }
   },
   render() {
     const ctx = this.ctx; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.setTransform(1, 0, 0, 1, 0, 0);
     const LV = 200, SL = this.cv.height / LV, SM = this.cv.height / 240;
-    if ((this.state === 'level' && this.run) || (this.state === 'title' && this.demo)) {
-      ART.setScale(SL); const r = this.state === 'level' ? this.run : this.demo; r.vw = this.cv.width / SL; r.draw(ctx, this.cv.width / SL, LV);
-    } else if (this.state === 'map') { ART.setScale(SM); this.map.draw(ctx, this.VW, this.VH); }
+    if (!SPR.ready) { ctx.fillStyle = '#0d0a18'; ctx.fillRect(0, 0, this.cv.width, this.cv.height); return; }
+    if (this.state === 'level' && this.run) { ART.setScale(SL); this.run.vw = this.cv.width / SL; this.run.draw(ctx, this.cv.width / SL, LV); }
+    else if (this.state === 'map') { ART.setScale(SM); this.map.draw(ctx, this.VW, this.VH); }
+    else { ctx.fillStyle = '#0d0a18'; ctx.fillRect(0, 0, this.cv.width, this.cv.height); }
   },
 
   /* ── screens ── */
@@ -176,28 +181,28 @@ const App = {
   },
   showTitle() {
     this.closePanel();
-    const tmp = defSave(); this.demo = new Run('1-1', tmp, {}); this.demo.player.x = -999; this.demo.ents = this.demo.ents.filter(e => e.t !== 'mud' && e.t !== 'shell' && e.t !== 'hop');
     AUDIO.play('title');
     const s = this.save;
     $('title').innerHTML = `
-      <div class="logo"><div class="l1">DORAN'S</div><div class="l2">QUEST</div><div class="l3">The Sunlantern Saga</div></div>
-      <img class="tdoran" src="${this.icons.hero}" alt="">
+      <img class="thero" src="assets/hero.jpg" alt="">
+      <div class="tcol">
+      <div class="logo"><div class="l2">DORAN</div><div class="l3">✦ The Sunlantern Saga ✦</div></div>
       <div class="tbtns">
         ${s.started ? `<button class="big" data-act="continue">▶ Continue</button>` : ''}
         <button class="${s.started ? '' : 'big'}" data-act="new">${s.started ? 'New Game' : '▶ New Game'}</button>
       </div>
       <div class="topts"><button data-act="sfx">${s.sfx ? '🔊' : '🔇'} Sound</button><button data-act="music">${s.music ? '🎵' : '🚫'} Music</button></div>
-      ${s.won ? `<div class="won">★ Sunlantern restored · ${this.runeTotal()}/${totalRunes()} runes</div>` : ''}`;
+      ${s.won ? `<div class="won">★ Sunlantern restored · ${this.runeTotal()}/${totalRunes()} runes</div>` : ''}</div>`;
     this.setMode('title');
   },
   showStory() {
     this.panel(`<h2>The Sunlantern Saga</h2>
-      <p>For a hundred years the <b>Sunlantern</b> kept the kingdom of Aldermere warm and bright. Then one gloomy night, <b>Morvax the Bog King</b> snuffed it out, broke it into three <b>Sun Shards</b>, and gave them to his strongest brutes.</p>
-      <p>Young <b>Doran</b>, the lamplighter's apprentice, ties on his lucky scarf and sets out to bring the light home.</p>
-      <ul class="tips"><li>Grab <img src="${this.icons.coin}"> coins to buy upgrades at Tinker's Hut.</li>
-      <li>Find the 3 hidden <img src="${this.icons.rune}"> Rune Coins in every level to open secret levels.</li>
-      <li><b>Controls:</b> slide your left thumb to move (push further to sprint), tap the right side to jump, and ✦ for fire or tail-spin.</li>
-      <li>Power-ups: <img src="${this.icons.berry}"> Grow Berry, <img src="${this.icons.flower}"> Ember Flower, <img src="${this.icons.feather}"> Feather Cloak, <img src="${this.icons.star}"> Star Seed.</li></ul>
+      <p>For a hundred years the <b>Sunlantern</b> kept the kingdom of Aldermere bright. Then <b>the Necromancer</b> stole it, shattered it into three <b>Sun Shards</b>, and gave them to <b>the Warlord</b> and an <b>Ancient Wyvern</b> to guard. Endless night is falling.</p>
+      <p><b>Doran the Wanderer</b> draws his sword and sets out through the Enchanted Forest, the Ruined Kingdom and the Dread Castle to bring the light home.</p>
+      <ul class="tips"><li><b>Controls:</b> slide your left thumb to move (push further to sprint). Right side: <b>⤒</b> jump, <b>⚔</b> sword, <b>»</b> dash (you can't be hurt while dashing).</li>
+      <li>Find the 3 hidden <img src="${this.icons.rune}"> Rune Crystals in every level to open secret levels.</li>
+      <li>Grab <img src="${this.icons.coin}"> coins and spend them at the merchant's camp.</li>
+      <li>Chests hold potions: <img src="${this.icons.heart}"> health, <img src="${this.icons.flower}"> Arcane Blade, <img src="${this.icons.feather}"> Wind Elixir.</li></ul>
       <button class="big" data-act="begin">Begin the quest ▶</button>`);
   },
   toMap() {
@@ -206,10 +211,10 @@ const App = {
   },
   mapChanged() {
     const s = this.save, W = WORLDS[s.world], n = this.map.cur();
-    const pw = s.power === 2 ? 'flower' : s.power === 3 ? 'feather' : s.power === 1 ? 'berry' : null;
+    const pw = s.power === 2 ? 'flower' : s.power === 3 ? 'feather' : null;
     $('mapTop').innerHTML = `
       <div class="wt"><b>World ${s.world + 1}</b><span>${W.name}</span></div>
-      <div class="chips"><span class="chip"><img src="${this.icons.doran}">×${s.lives}</span><span class="chip"><img src="${this.icons.coin}">${s.coins}</span>
+      <div class="chips"><span class="chip"><img class="pt" src="${this.icons.doran}">×${s.lives}</span><span class="chip"><img src="${this.icons.coin}">${s.coins}</span>
       <span class="chip"><img src="${this.icons.rune}">${this.runeTotal()}/${totalRunes()}</span>${pw ? `<span class="chip"><img src="${this.icons[pw]}"></span>` : ''}${s.star ? `<span class="chip"><img src="${this.icons.star}"></span>` : ''}</div>
       <div class="mbtns"><button data-act="items" aria-label="Item bag">🎒<small>${s.bag.length}</small></button><button data-act="menu" aria-label="Menu">☰</button></div>`;
     let title = '', sub = '', btn = '';
@@ -221,7 +226,7 @@ const App = {
       const have = this.runeTotal(), lk = have < n.need;
       title = `Secret · ${LEVELS[n.id].name}`; sub = lk ? `<span class="warn">Needs ${n.need} <img src="${this.icons.rune}"> — you have ${have}</span>` : `${runeDots(n.id)} ${s.cleared[n.id] ? '<span class="ok">Cleared ✓</span>' : '<span class="ok">Unlocked!</span>'}`;
       btn = `<button class="go" data-act="enter" ${lk ? 'disabled' : ''}>${lk ? '🔒 Locked' : 'Play ★'}</button>`;
-    } else if (n.type === 'shop') { title = "Tinker's Hut"; sub = 'Spend coins on upgrades and items'; btn = `<button class="go" data-act="enter">Shop 🛒</button>`; }
+    } else if (n.type === 'shop') { title = "Merchant's Camp"; sub = 'Spend coins on upgrades and items'; btn = `<button class="go" data-act="enter">Shop 🛒</button>`; }
     else if (n.type === 'start') { title = s.world === 0 ? 'Lamplight Village' : `${W.name} Gate`; sub = s.world === 0 ? 'Tap a level, or use the arrow keys' : `Back to ${WORLDS[s.world - 1].name}`; btn = s.world > 0 ? `<button class="go" data-act="enter">◀ World ${s.world}</button>` : ''; }
     else if (n.type === 'next') { title = `Road to ${WORLDS[s.world + 1].name}`; sub = 'A new land awaits'; btn = `<button class="go" data-act="enter">World ${s.world + 2} ▶</button>`; }
     $('mapBot').innerHTML = `<div class="ni"><b>${title}</b><span>${sub}</span></div>${btn}`;
@@ -280,7 +285,7 @@ const App = {
   },
   onDeath() {
     const s = this.save;
-    s.lives--; s.power = s.upg.acorn ? 1 : 0; this.persist();
+    s.lives--; s.power = 0; this.persist();
     if (s.lives <= 0) {
       AUDIO.play('over');
       this.panel(`<h2>Game over</h2><p>Doran dusts himself off. Your coins, upgrades and cleared levels are safe.</p><button class="big" data-act="gameover">Back to the map ▶</button>`);
@@ -307,7 +312,7 @@ const App = {
         <button class="big" data-act="resume">Resume ▶</button><button data-act="restart">Restart level</button><button data-act="exitLevel">Exit to map</button>
         <div class="row"><button data-act="sfx">${this.save.sfx ? '🔊' : '🔇'} Sound</button><button data-act="music">${this.save.music ? '🎵' : '🚫'} Music</button></div>
         <button data-act="controls">Controls: ${this.save.controls === 'buttons' ? '◀ ▶ Buttons' : 'Thumb-stick'}</button>
-        <p class="help"><b>Left thumb</b> move (push far to sprint) · <b>right side</b> jump (hold = higher) · <b>✦</b> throw fire / tail-spin · <b>◀ ▶</b> move · <b>A</b> jump (hold = higher) · <b>B</b> hold to run, tap to throw fire / tail-spin.<br>Feather Cloak: run until the P-meter is full, then jump to fly; hold A to glide.<br>Hold A as you land on a spring to bounce extra high.</p>`, true);
+        <p class="help"><b>Left thumb</b> move (push far to sprint) · <b>⤒</b> jump (hold = higher) · <b>⚔</b> sword · <b>»</b> dash (invincible while dashing).<br>Knights block hits from the front: dash past and strike from behind.<br>Wind Elixir: double jump, glide by holding jump, and fly after sprinting. Hold jump when landing on a mushroom to bounce higher.</p>`, true);
     } else this.closePanel();
   },
   openShop() {
@@ -320,14 +325,14 @@ const App = {
     }).join('');
     const its = SHOP_ITEMS.map(it => `<div class="si"><img class="sic" src="${this.icons[it.icon]}"><div class="sd"><b>${it.name}</b><small>${it.desc}</small></div>
       <button data-act="buyItem" data-arg="${it.id}" ${s.coins < it.cost ? 'disabled' : ''}><img src="${this.icons.coin}">${it.cost}</button></div>`).join('');
-    this.panel(`<h2>Tinker's Hut</h2><p class="purse"><img src="${this.icons.coin}"> ${s.coins} coins · bag ${s.bag.length}/6</p>
+    this.panel(`<h2>Merchant's Camp</h2><p class="purse"><img src="${this.icons.coin}"> ${s.coins} coins · bag ${s.bag.length}/6</p>
       <h3>Upgrades</h3><div class="shop">${ups}</div><h3>Items</h3><div class="shop">${its}</div>
       <button class="big" data-act="close">Leave shop</button>`);
   },
   openItems() {
     const s = this.save;
-    const names = { berry: 'Grow Berry', flower: 'Ember Flower', feather: 'Feather Cloak', star: 'Star Seed' };
-    const list = s.bag.length ? s.bag.map((k, i) => `<button class="bagi" data-act="useItem" data-arg="${i}"><img src="${this.icons[k]}"><small>${names[k]}</small></button>`).join('') : '<p class="dim">Your bag is empty. Buy items at Tinker\'s Hut.</p>';
+    const names = { heart: 'Health Potion', flower: 'Arcane Elixir', feather: 'Wind Elixir', star: 'Emerald Ward' };
+    const list = s.bag.length ? s.bag.map((k, i) => `<button class="bagi" data-act="useItem" data-arg="${i}"><img src="${this.icons[k]}"><small>${names[k]}</small></button>`).join('') : '<p class="dim">Your bag is empty. Buy items at the Merchant\'s Camp.</p>';
     this.panel(`<h2>Item bag</h2><p class="dim">Tap an item to use it before your next level.</p><div class="bag">${list}</div><button class="big" data-act="close">Close</button>`);
   },
   act(a, arg) {
@@ -372,10 +377,10 @@ const App = {
       }
       case 'useItem': {
         const k = s.bag[+arg]; if (!k) return;
-        if (k === 'berry') { if (s.power >= 1) { this.toast('You are already Big!'); AUDIO.sfx('error'); return; } s.power = 1; }
-        else if (k === 'flower') { if (s.power === 2) { this.toast('Already using the Ember Flower!'); AUDIO.sfx('error'); return; } s.power = 2; }
-        else if (k === 'feather') { if (s.power === 3) { this.toast('Already wearing the Feather Cloak!'); AUDIO.sfx('error'); return; } s.power = 3; }
-        else if (k === 'star') { if (s.star) { this.toast('A Star Seed is already ready!'); AUDIO.sfx('error'); return; } s.star = true; }
+        if (k === 'heart') { if (s.bonusHeart) { this.toast('A Health Potion is already ready!'); AUDIO.sfx('error'); return; } s.bonusHeart = true; }
+        else if (k === 'flower') { if (s.power === 2) { this.toast('The Arcane Blade is already active!'); AUDIO.sfx('error'); return; } s.power = 2; }
+        else if (k === 'feather') { if (s.power === 3) { this.toast('The Wind Elixir is already active!'); AUDIO.sfx('error'); return; } s.power = 3; }
+        else if (k === 'star') { if (s.star) { this.toast('An Emerald Ward is already ready!'); AUDIO.sfx('error'); return; } s.star = true; }
         s.bag.splice(+arg, 1); AUDIO.sfx(k === 'feather' ? 'feather' : 'power'); this.persist(); this.closePanel(); this.mapChanged(); break;
       }
     }
@@ -397,12 +402,13 @@ const App = {
   updHud() {
     const h = this.run.hud();
     const pmSeg = Math.round(h.pm * 6);
-    const key = [h.lives, h.coins, h.runes.join(), pmSeg, h.pm >= 1, h.power, h.star, h.shield, h.boss ? Math.round(h.boss.hp * 40) : -1].join('|');
+    const key = [h.lives, h.coins, h.runes.join(), pmSeg, h.pm >= 1, h.power, h.star, h.shield, h.hp, h.maxHp, h.boss ? Math.round(h.boss.hp * 40) : -1].join('|');
     if (key === this.hudKey) return; this.hudKey = key;
-    const pw = h.power === 2 ? 'flower' : h.power === 3 ? 'feather' : h.power === 1 ? 'berry' : null;
+    const pw = h.power === 2 ? 'flower' : h.power === 3 ? 'feather' : null;
     const runes = [0, 1, 2].map(i => `<img class="${h.runes[i] ? '' : h.prev[i] ? 'half' : 'ghost'}" src="${this.icons.rune}">`).join('');
     const pm = [0, 1, 2, 3, 4, 5].map(i => `<i class="${i < pmSeg ? 'on' : ''}">▶</i>`).join('') + `<b class="${h.pm >= 1 ? 'on' : ''}">P</b>`;
-    $('hudL').innerHTML = `<span class="chip"><img src="${this.icons.doran}">×${h.lives}</span><span class="chip"><img src="${this.icons.coin}">${h.coins}</span><span class="chip">${runes}</span>${pw ? `<span class="chip"><img src="${this.icons[pw]}">${h.shield ? '🧣' : ''}</span>` : h.shield ? '<span class="chip">🧣</span>' : ''}${h.star ? `<span class="chip star"><img src="${this.icons.star}"></span>` : ''}`;
+    const hearts = Array.from({ length: Math.max(h.maxHp, h.hp) }, (_, i) => `<img class="hrt" src="${i < h.hp ? this.icons.heartFull : this.icons.heartEmpty}">`).join('');
+    $('hudL').innerHTML = `<span class="chip port"><img class="pt" src="${this.icons.doran}"><span class="hearts">${hearts}</span><small>×${h.lives}</small></span><span class="chip"><img src="${this.icons.coin}">${h.coins}</span><span class="chip">${runes}</span>${pw ? `<span class="chip"><img src="${this.icons[pw]}"></span>` : ''}${h.shield ? '<span class="chip">🛡️</span>' : ''}${h.star ? `<span class="chip star"><img src="${this.icons.star}"></span>` : ''}`;
     $('hudP').innerHTML = pm; $('hudP').classList.toggle('hidden', h.power !== 3);
     const hb = $('hBoss');
     if (h.boss) { hb.classList.remove('hidden'); hb.innerHTML = `<b>${h.boss.name}</b><i><s style="width:${Math.max(0, h.boss.hp * 100)}%"></s></i>`; } else hb.classList.add('hidden');
