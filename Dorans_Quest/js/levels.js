@@ -521,7 +521,7 @@ const WORLDS = [
 ];
 
 const BOSSES = [
-  { name: 'The Warlord', hp: 12 },
+  { name: 'The Warlord', hp: 10 },
   { name: 'Ancient Wyvern', hp: 14 },
   { name: 'The Necromancer', hp: 16 },
 ];
