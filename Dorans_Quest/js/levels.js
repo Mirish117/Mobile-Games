@@ -183,7 +183,7 @@ const LEVELS = {
     b.above(92, 4, '$B$');
     b.on(103, 's'); b.coins(103, 4, 1);
     b.e(113, 'b', 7); b.e(121, 'b', 8);
-    b.coins(127, 10, 1); b.s(127, 8, 'N'); b.coins(130, 7, 1); b.s(130, 5, 'N'); b.s(133, 2, 'R');
+    b.coins(127, 10, 1); b.s(127, 8, 'N'); b.coins(130, 7, 1); b.s(130, 5, 'N'); b.s(132, 3, 'R');
     b.on(138, 'q'); b.on(142, 'q');
     b.above(148, 4, 'H');
     b.on(170, 'G');
@@ -539,7 +539,7 @@ const UPGRADES = [
 
 const SHOP_ITEMS = [
   { id: 'heart', name: 'Health Potion', icon: 'potred', desc: 'Start your next level with +1 bonus heart.', cost: 30 },
-  { id: 'flower', name: 'Arcane Elixir', icon: 'potblue', desc: 'Your sword fires magic slashes.', cost: 45 },
+  { id: 'flower', name: 'Arcane Elixir', icon: 'potblue', desc: 'Your sword fires magic slashes. Drink more to power it up (up to III); a hit takes it away.', cost: 45 },
   { id: 'feather', name: 'Wind Elixir', icon: 'potgreen', desc: 'Double jump, glide, and fly at full speed.', cost: 70 },
   { id: 'star', name: 'Emerald Ward', icon: 'gemgreen', desc: 'Start a level invincible.', cost: 90 },
   { id: 'life', name: 'Heartstone', icon: 'gemred', desc: '+1 life right now.', cost: 100 },
