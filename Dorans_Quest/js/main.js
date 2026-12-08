@@ -324,7 +324,7 @@ const App = {
         <button class="big" data-act="resume">Resume ▶</button><button data-act="restart">Restart level</button><button data-act="exitLevel">Exit to map</button>
         <div class="row"><button data-act="sfx">${this.save.sfx ? '🔊' : '🔇'} Sound</button><button data-act="music">${this.save.music ? '🎵' : '🚫'} Music</button></div>
         <button data-act="controls">Controls: ${this.save.controls === 'buttons' ? '◀ ▶ Buttons' : 'Thumb-stick'}</button>
-        <p class="help"><b>Left thumb</b> move (push far to sprint) · <b>⤒</b> jump (hold = higher) · <b>⚔</b> sword · <b>»</b> dash (invincible while dashing).<br>Knights block hits from the front: dash past and strike from behind.<br>Wind Elixir: double jump, glide by holding jump, and fly after sprinting. Hold jump when landing on a mushroom to bounce higher.</p>`, true);
+        <p class="help"><b>Left thumb</b> move (push far to sprint) · <b>⤒</b> jump (hold = higher) · <b>⚔</b> sword · <b>»</b> dash (invincible while dashing).<br>Knights block hits from the front: dash past and strike from behind.<br>Wind Elixir: an extra mid-air jump, and hold jump while falling to glide on your cape. Hold jump when landing on a mushroom to bounce higher.</p>`, true);
     } else this.closePanel();
   },
   openShop() {
@@ -413,15 +413,13 @@ const App = {
   toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(this._tt); this._tt = setTimeout(() => t.classList.add('hidden'), 2000); },
   updHud() {
     const h = this.run.hud();
-    const pmSeg = Math.round(h.pm * 6);
-    const key = [h.arc, h.lives, h.coins, h.runes.join(), pmSeg, h.pm >= 1, h.power, h.star, h.shield, h.hp, h.maxHp, h.boss ? Math.round(h.boss.hp * 40) : -1].join('|');
+        const key = [h.arc, h.lives, h.coins, h.runes.join(), h.power, h.star, h.shield, h.hp, h.maxHp, h.boss ? Math.round(h.boss.hp * 40) : -1].join('|');
     if (key === this.hudKey) return; this.hudKey = key;
 
     const runes = [0, 1, 2].map(i => `<img class="${h.runes[i] ? '' : h.prev[i] ? 'half' : 'ghost'}" src="${this.icons.rune}">`).join('');
-    const pm = [0, 1, 2, 3, 4, 5].map(i => `<i class="${i < pmSeg ? 'on' : ''}">▶</i>`).join('') + `<b class="${h.pm >= 1 ? 'on' : ''}">P</b>`;
     const hearts = Array.from({ length: Math.max(h.maxHp, h.hp) }, (_, i) => `<img class="hrt" src="${i < h.hp ? this.icons.heartFull : this.icons.heartEmpty}">`).join('');
     $('hudL').innerHTML = `<span class="chip port"><img class="pt" src="${this.icons.doran}"><span class="hearts">${hearts}</span><small>×${h.lives}</small></span><span class="chip"><img src="${this.icons.coin}">${h.coins}</span><span class="chip">${runes}</span>${h.arc > 0 ? `<span class="chip arc"><img src="${this.icons.flower}">${['I', 'II', 'III'][h.arc - 1]}</span>` : ''}${h.power === 3 ? `<span class="chip"><img src="${this.icons.feather}"></span>` : ''}${h.shield ? '<span class="chip">🛡️</span>' : ''}${h.star ? `<span class="chip star"><img src="${this.icons.star}"></span>` : ''}`;
-    $('hudP').innerHTML = pm; $('hudP').classList.toggle('hidden', h.power !== 3);
+
     const hb = $('hBoss');
     if (h.boss) { hb.classList.remove('hidden'); hb.innerHTML = `<b>${h.boss.name}</b><i><s style="width:${Math.max(0, h.boss.hp * 100)}%"></s></i>`; } else hb.classList.add('hidden');
   },

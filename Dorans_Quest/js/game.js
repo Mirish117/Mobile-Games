@@ -6,7 +6,6 @@ const isSolid = (c) => SOLID.has(c);
 const isSlope = (c) => c === '/' || c === '\\';
 const isTerr = (c) => c === '#' || c === 'I' || c === '/' || c === '\\';
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-const P_FULL = 56;
 const WALK_SP = 1.3, RUN_SP = 2.1; // Doran's walk and sprint speeds
 
 /* enemy roster: which foe each level letter becomes in worlds 1-3 */
@@ -83,7 +82,7 @@ class Run {
     const st = this.checkpoint || this.start;
     const p = this.player = {
       x: st.x * TS + 2, y: 0, w: 12, h: 24, vx: 0, vy: 0, face: 1, onGround: false, power: first && this.save.power === 3 ? 3 : 0,
-      inv: 0, star: 0, pm: 0, fly: 0, coyote: 0, jbuf: 0, usedDouble: false, flap: 0, prevB: 0, gt: '.', holdT: 0, phase: 0,
+      inv: 0, star: 0, coyote: 0, jbuf: 0, airJumps: 0, flap: 0, prevB: 0, gt: '.', holdT: 0, phase: 0,
       arc: first ? Math.min(3, this.save.arcane || (this.save.power === 2 ? 1 : 0)) : 0, hp: this.maxHp + (first && this.save.bonusHeart ? 1 : 0), shield: this.save.upg.scarf ? 1 : 0, atk: 0, atkHits: null, dash: 0, dashCd: 0, hurtT: 0, ride: null,
     };
     if (first) this.save.bonusHeart = false;
@@ -267,20 +266,16 @@ class Run {
       } else if (p.onGround) { const fr = ice ? 0.012 : 0.12; p.vx = Math.abs(p.vx) <= fr ? 0 : p.vx - Math.sign(p.vx) * fr; }
       else p.vx *= 0.97;
     }
-    if (p.onGround) { if (Math.abs(p.vx) >= RUN_SP - 0.1 && run && dir) p.pm = Math.min(P_FULL, p.pm + 1); else p.pm = Math.max(0, p.pm - 1.5); }
-    else if (p.fly <= 0 && p.pm < P_FULL) p.pm = Math.max(0, p.pm - 0.5);
     // jump
     const jm = 1 + 0.06 * U.boots;
     if (inp.jumpP && !stunned) p.jbuf = 7; else if (p.jbuf > 0) p.jbuf--;
-    if (p.onGround) { p.coyote = 6; p.usedDouble = false; } else if (p.coyote > 0) p.coyote--;
+    if (p.onGround) { p.coyote = 6; p.airJumps = (U.wind ? 1 : 0) + (p.power === 3 ? 1 : 0); } else if (p.coyote > 0) p.coyote--;
     if (p.jbuf > 0 && p.coyote > 0 && p.dash <= 0) {
       const sp = Math.min(1, Math.abs(p.vx) / RUN_SP);
       p.vy = -(5.3 + 0.6 * sp) * jm; p.onGround = false; p.coyote = 0; p.jbuf = 0;
-      if (p.power === 3 && p.pm >= P_FULL) p.fly = 260;
       this.dust(p.x + p.w / 2, p.y + p.h, 3); AUDIO.sfx('jump');
     } else if (inp.jumpP && !p.onGround && !stunned) {
-      if (p.power === 3 && p.fly > 0) { p.vy = -2.9; p.flap = 10; AUDIO.sfx('flap'); }
-      else if ((U.wind || p.power === 3) && !p.usedDouble) { p.usedDouble = true; p.vy = -4.9 * jm; p.dash = 0; AUDIO.sfx('jump2'); this.puff(p.x + p.w / 2, p.y + p.h, 5); }
+      if (p.airJumps > 0) { p.airJumps--; p.vy = -4.9 * jm; p.dash = 0; AUDIO.sfx('jump2'); this.puff(p.x + p.w / 2, p.y + p.h, 5); if (p.power === 3) for (let i = 0; i < 6; i++) this.parts.push({ k: 'spk', x: p.x + p.w / 2, y: p.y + p.h, vx: (i - 2.5) * 0.6, vy: 0.5, life: 16 }); }
     }
     // sword
     if (inp.actP && p.atk <= 0 && p.dash <= 0 && !stunned) {
@@ -295,10 +290,9 @@ class Run {
     if (p.dash <= 0) {
       const hold = inp.jump && p.vy < 0;
       let g = hold ? 0.2 : 0.42;
-      if (p.fly > 0) { p.fly--; g = hold ? 0.16 : 0.3; if (p.fly === 0) p.pm = 0; }
       p.vy += g;
       let maxFall = 5.5;
-      if (p.power === 3 && inp.jump && p.vy > 0) maxFall = 1.0;
+      if (p.power === 3 && inp.jump && p.vy > 0) { maxFall = 1.1; p.gliding = true; } else p.gliding = false;
       if (p.vy > maxFall) p.vy = maxFall;
     }
     p.prevB = p.y + p.h;
@@ -414,16 +408,25 @@ class Run {
     e.dx = e.x - ox; e.dy = e.y - oy;
   }
   platUnder(e) { for (const p of this.ents) if (p.plat && e.x + e.w > p.x && e.x < p.x + p.w && Math.abs(e.y + e.h - p.y) < 3) return true; return false; }
-  walkPhys(e, ledge) {
+  walkPhys(e, ledge, hop) {
     this.gravity(e);
     const pb = e.y + e.h;
-    if (this.moveX(e)) { e.vx = -e.vx; e.face = -e.face; e.blocked = true; } else e.blocked = false;
+    if (e.turnT > 0) e.turnT--;
+    if (e.hopT > 0) e.hopT--;
+    const wasG = e.onGround, h = this.moveX(e);
+    if (h) {
+      // a 1-tile step with room above: hop onto it instead of turning around
+      const bot = Math.floor((e.y + e.h - 0.01) / TS);
+      if (hop && wasG && h.ty === bot && h.c !== '^' && !isSolid(this.tile(h.tx, bot - 1)) && this.freeAbove(h.tx, bot, e.h)) { e.vy = -4.4; e.onGround = false; e.blocked = false; e.hopT = 24; }
+      else if (e.hopT > 0) e.blocked = false; // still rising past the step: keep pushing forward
+      else { e.vx = -e.vx; e.face = -e.face; e.blocked = true; e.turnT = 70; }
+    } else e.blocked = false;
     this.moveY(e, false);
     if (!e.onGround) this.landPlats(e, pb, false);
     e.ledge = false;
     if (ledge && e.onGround && e.vx !== 0) {
       const tx = Math.floor((e.vx > 0 ? e.x + e.w + 1 : e.x - 1) / TS), ty = Math.floor((e.y + e.h + 2) / TS), c = this.tile(tx, ty);
-      if (!isSolid(c) && c !== '-' && !isSlope(c) && !isSlope(this.tile(tx, ty - 1)) && !this.platUnder(e)) { e.vx = -e.vx; e.face = -e.face; e.ledge = true; }
+      if (!isSolid(c) && c !== '-' && !isSlope(c) && !isSlope(this.tile(tx, ty - 1)) && !isSolid(this.tile(tx, ty + 1)) && !this.platUnder(e)) { e.vx = -e.vx; e.face = -e.face; e.ledge = true; e.turnT = 70; }
     }
   }
   updFoe(e) {
@@ -448,22 +451,26 @@ class Run {
           this.walkPhys(e, false);
         } else {
           if (adx < e.w / 2 + 24 && Math.abs(dy) < 22 && e.cd <= 0 && !this.dead) { e.face = sdx; e.st = 'attack'; e.tm = 30; e.vx = 0; }
-          else { const chase = adx < 130 && Math.abs(dy) < 26 && !this.dead; if (chase && !e.ledge) e.face = sdx; e.vx = e.face * D.sp * (chase ? 1.35 : 1); }
-          this.walkPhys(e, true);
+          else {
+            const chase = adx < 130 && Math.abs(dy) < 26 && !this.dead && !(e.turnT > 0);
+            if (chase) e.face = sdx;
+            e.vx = e.face * D.sp * (chase ? 1.35 : 1);
+          }
+          this.walkPhys(e, true, true);
         }
         break;
       case 'charger':
         if (e.st === 'charge') { e.vx = e.face * 3.1; this.walkPhys(e, true); if (e.blocked || e.ledge) { e.st = 'stun'; e.tm = 45; e.vx = 0; if (e.blocked) { this.shake = 6; AUDIO.sfx('thud'); } } else if (this.frame % 4 === 0) this.dust(e.x + e.w / 2, e.y + e.h, 1); }
         else if (e.st === 'stun') { e.vx = 0; this.walkPhys(e, false); if (--e.tm <= 0) { e.st = 'walk'; e.vx = e.face * D.sp; } }
-        else { e.vx = e.face * D.sp; this.walkPhys(e, true); if (adx < 150 && Math.abs(dy) < 22 && sdx === e.face && e.cd <= 0 && !this.dead) { e.st = 'charge'; e.cd = 100; AUDIO.sfx('roar'); } }
+        else { e.vx = e.face * D.sp; this.walkPhys(e, true, true); if (!(e.turnT > 0) && adx < 150 && Math.abs(dy) < 22 && sdx === e.face && e.cd <= 0 && !this.dead) { e.st = 'charge'; e.cd = 100; AUDIO.sfx('roar'); } }
         break;
       case 'leaper':
         if (e.onGround) {
           if (e.st === 'leap') { e.st = 'walk'; e.cd = 55; }
-          if (adx < 115 && Math.abs(dy) < 50 && e.cd <= 0 && !this.dead) { e.face = sdx; e.st = 'leap'; e.vy = -4.6; e.vx = e.face * 2.3; e.onGround = false; }
+          if (adx < 115 && Math.abs(dy) < 50 && e.cd <= 0 && !this.dead && !(e.turnT > 0 && sdx !== e.face)) { e.face = sdx; e.st = 'leap'; e.vy = -4.6; e.vx = e.face * 2.3; e.onGround = false; }
           else e.vx = e.face * D.sp;
         }
-        this.walkPhys(e, e.st !== 'leap');
+        this.walkPhys(e, e.st !== 'leap', e.st !== 'leap');
         break;
       case 'flyer':
         e.ph += 0.05;
@@ -706,7 +713,7 @@ class Run {
     if (this.clear) return;
     const p = this.player;
     this.clear = { t: 0, kind, card: null }; if (kind === 'goal') { this.goalLit = 1; AUDIO.sfx('check'); }
-    p.inv = 0; p.star = 0; p.fly = 0; p.atk = 0; p.dash = 0;
+    p.inv = 0; p.star = 0; p.atk = 0; p.dash = 0;
     AUDIO.play(kind === 'boss' ? 'world' : 'clear');
   }
   updClear() {
@@ -738,7 +745,7 @@ class Run {
   }
   hud() {
     const p = this.player;
-    return { arc: p.arc, lives: this.save.lives, coins: this.save.coins, runes: this.runes, prev: this.prev, pm: p.fly > 0 ? 1 : p.pm / P_FULL, power: p.power, star: p.star > 0, shield: p.shield > 0,
+    return { arc: p.arc, lives: this.save.lives, coins: this.save.coins, runes: this.runes, prev: this.prev, power: p.power, star: p.star > 0, shield: p.shield > 0,
       hp: Math.max(0, p.hp), maxHp: this.maxHp, dash: p.dashCd > 0 ? 1 - p.dashCd / (this.save.upg.dash ? 26 : 46) : 1,
       boss: this.locked && this.boss && !this.boss.dead ? { name: BOSSES[this.def.boss].name, hp: this.boss.hp / this.boss.max } : null };
   }
