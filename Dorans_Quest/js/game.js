@@ -82,9 +82,9 @@ class Run {
     for (const s of this.spawns) { if (s.c === 'R' && this.runes[s.i]) continue; this.spawn(s); }
     const st = this.checkpoint || this.start;
     const p = this.player = {
-      x: st.x * TS + 2, y: 0, w: 12, h: 24, vx: 0, vy: 0, face: 1, onGround: false, power: first ? this.save.power : 0,
+      x: st.x * TS + 2, y: 0, w: 12, h: 24, vx: 0, vy: 0, face: 1, onGround: false, power: first && this.save.power === 3 ? 3 : 0,
       inv: 0, star: 0, pm: 0, fly: 0, coyote: 0, jbuf: 0, usedDouble: false, flap: 0, prevB: 0, gt: '.', holdT: 0, phase: 0,
-      arc: first && this.save.power === 2 ? Math.max(1, this.save.arcane || 1) : 0, hp: this.maxHp + (first && this.save.bonusHeart ? 1 : 0), shield: this.save.upg.scarf ? 1 : 0, atk: 0, atkHits: null, dash: 0, dashCd: 0, hurtT: 0, ride: null,
+      arc: first ? Math.min(3, this.save.arcane || (this.save.power === 2 ? 1 : 0)) : 0, hp: this.maxHp + (first && this.save.bonusHeart ? 1 : 0), shield: this.save.upg.scarf ? 1 : 0, atk: 0, atkHits: null, dash: 0, dashCd: 0, hurtT: 0, ride: null,
     };
     if (first) this.save.bonusHeart = false;
     p.y = (st.y + 1) * TS - p.h;
@@ -285,7 +285,7 @@ class Run {
     // sword
     if (inp.actP && p.atk <= 0 && p.dash <= 0 && !stunned) {
       p.atk = 20; p.atkHits = new Set(); AUDIO.sfx('spin');
-      if (p.power === 2) {
+      if (p.arc > 0) {
         const lv = Math.max(1, p.arc), sz = [16, 20, 22][lv - 1], angs = lv >= 3 ? [-0.22, 0, 0.22] : [0];
         for (const a of angs) this.ents.push({ t: 'pfire', x: p.x + p.w / 2 + p.face * 8 - sz / 2, y: p.y + 10 - sz / 2, w: sz, h: sz, vx: 4.6 * p.face * Math.cos(a), vy: 4.6 * Math.sin(a), life: 55 + lv * 8, act: true, face: p.face, dmg: lv >= 2 ? 2 : 1, pierce: lv >= 2, hits: new Set(), lv });
       }
@@ -667,9 +667,10 @@ class Run {
     switch (e.k) {
       case 'heart': if (p.hp < this.maxHp) { p.hp++; AUDIO.sfx('power'); this.text(p.x - 2, p.y - 8, '+♥', '#ff7a8a'); } else { this.addCoin(5); this.text(p.x, p.y - 8, '+5', '#ffd23f'); } break;
       case 'flower':
-        if (p.power === 2) p.arc = Math.min(3, Math.max(1, p.arc) + 1); else { this.setPower(2); p.arc = 1; }
+        p.arc = Math.min(3, p.arc + 1);
         AUDIO.sfx('power'); this.text(p.x - 18, p.y - 8, 'ARCANE BLADE ' + ['I', 'II', 'III'][p.arc - 1], '#8fd8ff'); this.puff(p.x + 6, p.y + 12, 8); break;
-      case 'feather': this.setPower(3); AUDIO.sfx('feather'); this.text(p.x - 12, p.y - 8, 'WIND ELIXIR', '#9bffb0'); break;
+      case 'feather': this.setPower(3); // Wind stacks with the Arcane Blade
+        AUDIO.sfx('feather'); this.text(p.x - 12, p.y - 8, 'WIND ELIXIR', '#9bffb0'); break;
       case 'star': p.star = 600; AUDIO.sfx('power'); AUDIO.play('star'); break;
       case 'life': this.save.lives++; AUDIO.sfx('oneup'); this.text(p.x - 4, p.y - 10, '1UP', '#7dff9a'); break;
       case 'shard': this.startClear('boss'); break;
@@ -682,7 +683,7 @@ class Run {
     const kb = fromX == null ? -p.face : (p.x + p.w / 2 < fromX ? -1 : 1);
     if (p.shield > 0) { p.shield = 0; p.inv = 90; AUDIO.sfx('shell'); this.text(p.x - 10, p.y - 10, 'PAULDRON!', '#cfd8e8'); p.vx = kb * 2; return; }
     p.hp--; this.shake = 6;
-    if (p.power === 2) { p.power = 0; p.arc = 0; this.text(p.x - 14, p.y - 14, 'ARCANE LOST', '#9aa8c0'); }
+    if (p.arc > 0) { p.arc = 0; this.text(p.x - 14, p.y - 14, 'ARCANE LOST', '#9aa8c0'); }
     if (p.hp <= 0) {
       if (this.phoenix) { this.phoenix = false; p.hp = 1; p.inv = 150; AUDIO.sfx('feather'); this.text(p.x - 10, p.y - 10, 'PHOENIX!', '#ffb347'); return; }
       this.die(); return;
@@ -907,7 +908,7 @@ class Run {
     if (p.onGround && !this.dead) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ART.blob(ctx, cx, p.y + p.h, 8, 1.6); ctx.fill(); }
     if (p.star > 0) ART.glow(ctx, cx, p.y + p.h / 2, 26, '#9bff6a', 0.5 + 0.2 * Math.sin(f * 0.4));
     if (p.power === 3) ART.glow(ctx, cx, p.y + p.h / 2, 20, '#7dff9a', 0.22 + 0.08 * Math.sin(f * 0.2));
-    if (p.power === 2) ART.glow(ctx, cx + p.face * 10, p.y + 10, 10 + p.arc * 5, '#7fd8ff', (p.atk > 0 ? 0.5 : 0.12 + 0.06 * Math.sin(this.frame * 0.15)) + p.arc * 0.05);
+    if (p.arc > 0) ART.glow(ctx, cx + p.face * 10, p.y + 10, 10 + p.arc * 5, '#7fd8ff', (p.atk > 0 ? 0.5 : 0.12 + 0.06 * Math.sin(this.frame * 0.15)) + p.arc * 0.05);
     const bob = key === 'doran_run' ? -Math.abs(Math.sin(p.phase * Math.PI)) * 0.8 : 0;
     SPR.draw(ctx, key, i, cx, fy + bob, DK, p.face);
     if (p.shield > 0 && !this.dead) ART.glow(ctx, cx, p.y + 6, 12, '#cfd8e8', 0.18);
