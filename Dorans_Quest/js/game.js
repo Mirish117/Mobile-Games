@@ -579,19 +579,24 @@ class Run {
     if (e.kind === 0) { // Warlord: stalks, charges, leaps and slams
       this.gravity(e, 0.35, 7);
       if (e.onGround) {
-        if (e.st === 'charge') { if (--e.tm <= 0) { e.st = 'idle'; e.tm = 60; } }
-        else if (e.st === 'swing') { e.vx = 0; if (--e.tm === 12) { this.shockwave(e, 2.6); } if (e.tm <= 0) { e.st = 'idle'; e.tm = 50; } }
+        if (e.st === 'charge') { e.vx = e.face * (2.6 + rage * 0.5); if (--e.tm <= 0) { e.st = 'idle'; e.tm = 80; } }
+        else if (e.st === 'windup') { e.vx = 0; if (--e.tm <= 0) { e.st = 'charge'; e.tm = 55; AUDIO.sfx('roar'); } }
+        else if (e.st === 'dazed' || e.st === 'stagger') { e.vx *= 0.85; if (--e.tm <= 0) { e.st = 'idle'; e.tm = 50; } }
+        else if (e.st === 'retreat') { e.vx = e.face * 1.1; if (--e.tm <= 0) { e.st = 'idle'; e.tm = 60; } }
+        else if (e.st === 'swing') { e.vx = 0; if (--e.tm === 12) { this.shockwave(e, 2.4); } if (e.tm <= 0) { e.st = 'idle'; e.tm = 70; } }
         else {
-          e.face = dir; e.vx = dir * (0.6 + rage * 0.8);
-          if (--e.tm <= 0) {
+          // he can't spin on a dime: jumping over him buys you a moment to strike his back
+          if (dir !== e.face) { e.vx = 0; e.turnT = (e.turnT || 0) + 1; if (e.turnT > 45 - rage * 15) { e.face = dir; e.turnT = 0; } }
+          else { e.turnT = 0; e.vx = dir * (0.45 + rage * 0.5); }
+          if (--e.tm <= 0 && dir === e.face) {
             const r = (e.ph * 13) % 10;
-            if (r < 4) { e.st = 'charge'; e.vx = dir * 3; e.tm = 55; AUDIO.sfx('roar'); }
-            else if (r < 7) { e.st = 'swing'; e.tm = 34; }
-            else { e.vy = -6.6; e.vx = dir * 1.7; e.tm = 90; e.jumped = true; }
+            if (r < 4) { e.st = 'windup'; e.tm = 40; e.vx = 0; AUDIO.sfx('roar'); }
+            else if (r < 7) { e.st = 'swing'; e.tm = 40; }
+            else { e.vy = -6.2; e.vx = dir * 1.5; e.tm = 100; e.jumped = true; }
           }
         }
       }
-      if (this.moveX(e)) { e.vx = -e.vx; if (e.st === 'charge') { e.st = 'idle'; e.tm = 45; this.shake = 8; AUDIO.sfx('thud'); } }
+      if (this.moveX(e)) { e.vx = -e.vx; if (e.st === 'charge') { e.st = 'dazed'; e.tm = 90; e.vx = 0; this.shake = 8; AUDIO.sfx('thud'); this.text(e.x + e.w / 2 - 12, e.y - 8, 'DAZED', '#ffd77a'); } else if (e.st === 'retreat') { e.st = 'idle'; e.tm = 40; } }
       const was = e.onGround; this.moveY(e, false);
       if (!was && e.onGround && e.jumped) { e.jumped = false; this.shockwave(e, 2.3); }
     } else if (e.kind === 1) { // Ancient Wyvern: flies, swoops, breathes fire
@@ -645,7 +650,14 @@ class Run {
   }
   hitBoss(e, dmg) {
     if (e.inv > 0 || e.dying) return false;
+    const before = e.hp / e.max;
     e.hp -= dmg; e.inv = 26; AUDIO.sfx('bosshit'); this.shake = 6;
+    if (e.kind === 0 && e.st !== 'charge' && e.st !== 'dazed' && e.onGround) { e.st = 'stagger'; e.tm = 22; e.vx = (Math.sign(e.x + e.w / 2 - this.player.x - this.player.w / 2) || 1) * 2.2; }
+    // a healing potion drops at two-thirds and one-third health
+    for (const th of [2 / 3, 1 / 3]) if (before > th && e.hp / e.max <= th && e.hp > 0) {
+      const ax = this.arena * TS, aw = (this.w - this.arena) * TS, px = this.player.x < ax + aw / 2 ? ax + 24 : ax + aw - 40;
+      this.ents.push({ t: 'item', k: 'heart', x: px, y: 6 * TS, w: 16, h: 16, vx: 0, vy: 0, em: 0, ph: 0, act: true }); this.text(px - 4, 6 * TS - 6, '+♥', '#ff7a8a');
+    }
     for (let i = 0; i < 6; i++) this.parts.push({ k: 'spk', x: e.x + e.w / 2, y: e.y + e.h / 2, vx: (Math.random() - 0.5) * 4, vy: -Math.random() * 3, life: 18 });
     if (e.hp <= 0) {
       e.hp = 0; e.dying = 1; AUDIO.stop(); AUDIO.sfx('roar');
@@ -662,12 +674,18 @@ class Run {
       if (e.dead) continue;
       if (e.t === 'pend') { this.pendHit(e); continue; }
       if (!overlap(p, e)) continue;
+      // touching an enemy only hurts if you touch its body, not the edges of its art (much fairer to jump over)
+      if ((e.t === 'foe' || e.t === 'boss') && p.star <= 0) {
+        const ix = e.t === 'boss' ? (e.kind === 0 ? 7 : 6) : 2, it = e.t === 'boss' ? (e.kind === 0 ? 14 : 6) : 3;
+        if (!overlap(p, { x: e.x + ix, y: e.y + it, w: e.w - ix * 2, h: e.h - it })) continue;
+      }
       switch (e.t) {
         case 'foe':
           if (e.st === 'dead') break;
           if (p.star > 0) { this.hitFoe(e, 99, Math.sign(e.x - p.x) || 1); break; }
           if (p.dash > 0 || e.frozen > 0) break;
-          this.hurt(e.x + e.w / 2); break;
+          { const hp0 = p.hp; this.hurt(e.x + e.w / 2); if (p.hp < hp0) { const away = Math.sign(e.x - p.x) || e.face; e.face = away; e.vx = away * Math.abs(e.vx || 0.5); e.turnT = 90; e.cd = 90; if (e.st === 'attack' || e.st === 'charge') e.st = 'walk'; } }
+          break;
         case 'wave': this.hurt(e.x + 5); break;
         case 'efire': if (p.star > 0 || p.dash > 0) { e.dead = true; break; } this.hurt(e.x + 4); e.dead = true; break;
         case 'crush':
@@ -686,7 +704,8 @@ class Run {
           if (e.dying) break;
           if (p.star > 0) { this.hitBoss(e, 1); break; }
           if (p.dash > 0) break;
-          this.hurt(e.x + e.w / 2); break;
+          { const hp0 = p.hp; this.hurt(e.x + e.w / 2); if (p.hp < hp0 && e.kind === 0) { e.st = 'retreat'; e.tm = 70; e.face = Math.sign(e.x - p.x) || 1; } }
+          break;
       }
     }
   }
@@ -718,12 +737,12 @@ class Run {
     const kb = fromX == null ? -p.face : (p.x + p.w / 2 < fromX ? -1 : 1);
     if (p.shield > 0) { p.shield = 0; p.inv = 90; AUDIO.sfx('shell'); this.text(p.x - 10, p.y - 10, 'PAULDRON!', '#cfd8e8'); p.vx = kb * 2; return; }
     p.hp--; this.shake = 6;
-    if (p.arc > 0) { p.arc = 0; this.text(p.x - 14, p.y - 14, 'ARCANE LOST', '#9aa8c0'); }
+    if (p.arc > 0) { p.arc--; this.text(p.x - 14, p.y - 14, p.arc ? 'ARCANE ' + ['I', 'II'][p.arc - 1] : 'ARCANE LOST', '#9aa8c0'); }
     if (p.hp <= 0) {
       if (this.phoenix) { this.phoenix = false; p.hp = 1; p.inv = 150; AUDIO.sfx('feather'); this.text(p.x - 10, p.y - 10, 'PHOENIX!', '#ffb347'); return; }
       this.die(); return;
     }
-    p.inv = 100; p.hurtT = 22; p.vx = kb * 2.6; p.vy = -3.2; p.onGround = false; p.atk = 0; AUDIO.sfx('hurt');
+    p.inv = 120; p.hurtT = 22; p.vx = kb * 2.6; p.vy = -3.2; p.onGround = false; p.atk = 0; AUDIO.sfx('hurt');
   }
   die() {
     if (this.dead || this.clear) return;
@@ -845,7 +864,7 @@ class Run {
         case 'item': this.drawItem(ctx, e); break;
         case 'rune': { const bob = Math.sin(f * 0.06 + e.i) * 1.5; ART.glow(ctx, e.x + 7, e.y + 7 + bob, 20, e.ghost ? '#6a7aa0' : '#5fc8ff', 0.55 + 0.15 * Math.sin(f * 0.08)); SPR.draw(ctx, 'gemblue', 0, e.x + 7, e.y + 16 + bob, 17 / SPR.size('gemblue', 0)[1], 1, e.ghost ? 0.45 : 1); break; }
         case 'boss': this.drawBoss(ctx, e); break;
-        case 'wave': { ctx.fillStyle = 'rgba(200,170,120,0.85)'; for (let i = 0; i < 3; i++) { ART.blob(ctx, e.x + 5 + (i - 1) * 3, e.y + 8 - i * 1.5 - Math.abs(Math.sin(f * 0.5 + i)) * 2, 3, 3); ctx.fill(); } break; }
+        case 'wave': { ART.glow(ctx, e.x + 5, e.y + 7, 14, '#ff7a1a', 0.55); ctx.fillStyle = 'rgba(255,190,110,0.95)'; for (let i = 0; i < 4; i++) { ART.blob(ctx, e.x + 5 + (i - 1.5) * 3, e.y + 9 - i * 2 - Math.abs(Math.sin(f * 0.5 + i)) * 2.5, 3.2, 3.2); ctx.fill(); } break; }
       }
     }
     this.drawPlayer(ctx);
@@ -898,6 +917,8 @@ class Run {
     if (e.inv > 0 && (f >> 1) % 2) return;
     const dy = e.dying ? Math.sin(f) * 1.5 : 0;
     if (e.kind === 2) ART.glow(ctx, e.x + e.w / 2, e.y + 10, 40, '#b06bff', 0.35 + 0.1 * Math.sin(f * 0.1));
+    if (e.kind === 0 && e.st === 'windup') ART.glow(ctx, e.x + e.w / 2, e.y + e.h / 2, 46, '#ff3a1a', 0.35 + 0.3 * Math.abs(Math.sin(f * 0.35)));
+    if (e.kind === 0 && e.st === 'dazed') for (let i = 0; i < 3; i++) ART.glow(ctx, e.x + e.w / 2 + Math.cos(f * 0.12 + i * 2.1) * 12, e.y - 4 + Math.sin(f * 0.12 + i * 2.1) * 3, 4, '#ffe27a', 0.9);
     if (e.kind === 1 && e.st !== 'ground') ART.glow(ctx, e.x + e.w / 2, e.y + e.h, 30, '#ff7a1f', 0.12);
     ctx.save();
     if (e.dying) ctx.globalAlpha = Math.max(0, 1 - e.dying / 110);

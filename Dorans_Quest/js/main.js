@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const LEVEL_WORLD = (id) => +id[0] - 1;
 const totalRunes = () => Object.keys(LEVELS).length * 3;
 
-const BUILD = 8; // must match version.json; shown on the title screen. Bump both on every release.
+const BUILD = 9; // must match version.json; shown on the title screen. Bump both on every release.
 function defSave() {
   return { v: 1, started: false, lives: 5, coins: 0, power: 0, world: 0, node: 'w1s', unlocked: 0, cleared: {}, runes: {},
     upg: { hearts: 0, blade: 0, dash: 0, boots: 0, magnet: 0, wind: 0, acorn: 0, scarf: 0 }, bag: [], cards: [], star: false, bonusHeart: false, won: false,
