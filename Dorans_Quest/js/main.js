@@ -5,10 +5,11 @@ const $ = (id) => document.getElementById(id);
 const LEVEL_WORLD = (id) => +id[0] - 1;
 const totalRunes = () => Object.keys(LEVELS).length * 3;
 
+const BUILD = 7; // shown on the title screen so you can tell the app has updated
 function defSave() {
   return { v: 1, started: false, lives: 5, coins: 0, power: 0, world: 0, node: 'w1s', unlocked: 0, cleared: {}, runes: {},
     upg: { hearts: 0, blade: 0, dash: 0, boots: 0, magnet: 0, wind: 0, acorn: 0, scarf: 0 }, bag: [], cards: [], star: false, bonusHeart: false, won: false,
-    stats: { enemies: 0, deaths: 0 }, sfx: true, music: true, controls: 'stick' };
+    stats: { enemies: 0, deaths: 0 }, sfx: true, music: true, controls: 'stick', blades: { steel: true }, blade: 'steel' };
 }
 
 /* ── input: keyboard, touch, gamepad ── */
@@ -93,7 +94,7 @@ const App = {
     I.heartFull = hc(true); I.heartEmpty = hc(false);
   },
   load() {
-    try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const d = JSON.parse(raw), s = Object.assign(defSave(), d); s.upg = Object.assign(defSave().upg, d.upg || {}); if (s.power === 2) { s.power = 0; s.arcane = Math.max(1, s.arcane || 1); } s.stats = Object.assign(defSave().stats, d.stats || {}); return s; } } catch (e) { }
+    try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const d = JSON.parse(raw), s = Object.assign(defSave(), d); s.upg = Object.assign(defSave().upg, d.upg || {}); if (s.power === 2) { s.power = 0; s.arcane = Math.max(1, s.arcane || 1); } s.stats = Object.assign(defSave().stats, d.stats || {}); s.blades = Object.assign({ steel: true }, d.blades || {}); return s; } } catch (e) { }
     return defSave();
   },
   persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch (e) { } },
@@ -204,6 +205,7 @@ const App = {
         <button class="${s.started ? '' : 'big'}" data-act="new">${s.started ? 'New Game' : '▶ New Game'}</button>
       </div>
       <div class="topts"><button data-act="sfx">${s.sfx ? '🔊' : '🔇'} Sound</button><button data-act="music">${s.music ? '🎵' : '🚫'} Music</button></div>
+      <div class="ver">build ${BUILD}</div>
       ${s.won ? `<div class="won">★ Sunlantern restored · ${this.runeTotal()}/${totalRunes()} runes</div>` : ''}</div>`;
     this.setMode('title');
   },
@@ -324,7 +326,7 @@ const App = {
         <button class="big" data-act="resume">Resume ▶</button><button data-act="restart">Restart level</button><button data-act="exitLevel">Exit to map</button>
         <div class="row"><button data-act="sfx">${this.save.sfx ? '🔊' : '🔇'} Sound</button><button data-act="music">${this.save.music ? '🎵' : '🚫'} Music</button></div>
         <button data-act="controls">Controls: ${this.save.controls === 'buttons' ? '◀ ▶ Buttons' : 'Thumb-stick'}</button>
-        <p class="help"><b>Left thumb</b> move (push far to sprint) · <b>⤒</b> jump (hold = higher) · <b>⚔</b> sword · <b>»</b> dash (invincible while dashing).<br>Knights block hits from the front: dash past and strike from behind.<br>Wind Elixir: an extra mid-air jump, and hold jump while falling to glide on your cape. Hold jump when landing on a mushroom to bounce higher.</p>`, true);
+        <p class="help"><b>Left thumb</b> move (push far to sprint) · <b>⤒</b> jump (hold = higher) · <b>⚔</b> sword · <b>»</b> dash (invincible while dashing).<br>Knights block hits from the front: dash past and strike from behind.<br>Blade Arts from the Merchant's Camp change your sword: fire burns, ice freezes, wind blasts, stone breaks shields.<br>Wind Elixir: an extra mid-air jump, and hold jump while falling to glide on your cape. Hold jump when landing on a mushroom to bounce higher.</p>`, true);
     } else this.closePanel();
   },
   openShop() {
@@ -337,8 +339,10 @@ const App = {
     }).join('');
     const its = SHOP_ITEMS.map(it => `<div class="si"><img class="sic" src="${this.icons[it.icon]}"><div class="sd"><b>${it.name}</b><small>${it.desc}</small></div>
       <button data-act="buyItem" data-arg="${it.id}" ${s.coins < it.cost ? 'disabled' : ''}><img src="${this.icons.coin}">${it.cost}</button></div>`).join('');
+    const arts = BLADE_ARTS.map(b => `<div class="si"><span class="sic blade" style="--bc:${b.col}">⚔</span><div class="sd"><b>${b.name}</b><small>${b.desc}</small></div>
+      ${s.blade === b.id ? '<span class="owned">Equipped</span>' : s.blades[b.id] ? `<button class="equip" data-act="equipBlade" data-arg="${b.id}">Equip</button>` : `<button data-act="buyBlade" data-arg="${b.id}" ${s.coins < b.cost ? 'disabled' : ''}><img src="${this.icons.coin}">${b.cost}</button>`}</div>`).join('');
     this.panel(`<h2>Merchant's Camp</h2><p class="purse"><img src="${this.icons.coin}"> ${s.coins} coins · bag ${s.bag.length}/6</p>
-      <h3>Upgrades</h3><div class="shop">${ups}</div><h3>Items</h3><div class="shop">${its}</div>
+      <h3>Blade Arts</h3><div class="shop">${arts}</div><h3>Upgrades</h3><div class="shop">${ups}</div><h3>Items</h3><div class="shop">${its}</div>
       <button class="big" data-act="close">Leave shop</button>`);
   },
   openItems() {
@@ -380,6 +384,12 @@ const App = {
         if (cost == null || s.coins < cost) { AUDIO.sfx('error'); return; }
         s.coins -= cost; s.upg[arg]++; AUDIO.sfx('buy'); this.persist(); this.openShop(); this.toast(`${u.name}${u.costs.length > 1 ? ' Lv ' + s.upg[arg] : ''} bought!`); break;
       }
+      case 'buyBlade': {
+        const b = BLADE_ARTS.find(x => x.id === arg);
+        if (!b || s.blades[arg] || s.coins < b.cost) { AUDIO.sfx('error'); return; }
+        s.coins -= b.cost; s.blades[arg] = true; s.blade = arg; AUDIO.sfx('buy'); this.persist(); this.openShop(); this.toast(`${b.name} bought and equipped!`); break;
+      }
+      case 'equipBlade': if (s.blades[arg]) { s.blade = arg; AUDIO.sfx('select'); this.persist(); this.openShop(); } break;
       case 'buyItem': {
         const it = SHOP_ITEMS.find(x => x.id === arg);
         if (s.coins < it.cost) { AUDIO.sfx('error'); return; }
@@ -418,7 +428,7 @@ const App = {
 
     const runes = [0, 1, 2].map(i => `<img class="${h.runes[i] ? '' : h.prev[i] ? 'half' : 'ghost'}" src="${this.icons.rune}">`).join('');
     const hearts = Array.from({ length: Math.max(h.maxHp, h.hp) }, (_, i) => `<img class="hrt" src="${i < h.hp ? this.icons.heartFull : this.icons.heartEmpty}">`).join('');
-    $('hudL').innerHTML = `<span class="chip port"><img class="pt" src="${this.icons.doran}"><span class="hearts">${hearts}</span><small>×${h.lives}</small></span><span class="chip"><img src="${this.icons.coin}">${h.coins}</span><span class="chip">${runes}</span>${h.arc > 0 ? `<span class="chip arc"><img src="${this.icons.flower}">${['I', 'II', 'III'][h.arc - 1]}</span>` : ''}${h.power === 3 ? `<span class="chip"><img src="${this.icons.feather}"></span>` : ''}${h.shield ? '<span class="chip">🛡️</span>' : ''}${h.star ? `<span class="chip star"><img src="${this.icons.star}"></span>` : ''}`;
+    $('hudL').innerHTML = `<span class="chip port"><img class="pt" src="${this.icons.doran}"><span class="hearts">${hearts}</span><small>×${h.lives}</small></span><span class="chip"><img src="${this.icons.coin}">${h.coins}</span><span class="chip">${runes}</span>${h.arc > 0 ? `<span class="chip arc a${h.arc}"><img src="${this.icons.flower}">${['I', 'II', 'III'][h.arc - 1]}</span>` : ''}${h.power === 3 ? `<span class="chip"><img src="${this.icons.feather}"></span>` : ''}${h.shield ? '<span class="chip">🛡️</span>' : ''}${h.star ? `<span class="chip star"><img src="${this.icons.star}"></span>` : ''}`;
 
     const hb = $('hBoss');
     if (h.boss) { hb.classList.remove('hidden'); hb.innerHTML = `<b>${h.boss.name}</b><i><s style="width:${Math.max(0, h.boss.hp * 100)}%"></s></i>`; } else hb.classList.add('hidden');

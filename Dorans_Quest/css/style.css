@@ -159,4 +159,11 @@ body { font-family: Georgia, "Palatino Linotype", "Book Antiqua", "Times New Rom
 .hearts img.hrt { height: 20px; }
 .chip.port small { font-size: 13px; opacity: 0.85; }
 #mapTop .wt b { color: #e9c977; font-family: Georgia, serif; }
-.chip.arc { color: #bfe6ff; border-color: rgba(127, 216, 255, 0.7); box-shadow: 0 0 12px rgba(127, 216, 255, 0.45); }
+.chip.arc { color: #bfe6ff; border-color: rgba(79, 195, 255, 0.8); box-shadow: 0 0 12px rgba(79, 195, 255, 0.5); }
+.chip.arc.a2 { color: #e2c4ff; border-color: rgba(192, 107, 255, 0.85); box-shadow: 0 0 14px rgba(192, 107, 255, 0.55); }
+.chip.arc.a2 img { filter: hue-rotate(70deg) saturate(1.4); }
+.chip.arc.a3 { color: #ffe7a6; border-color: rgba(255, 201, 58, 0.9); box-shadow: 0 0 16px rgba(255, 201, 58, 0.6); }
+.chip.arc.a3 img { filter: hue-rotate(185deg) saturate(1.6) brightness(1.15); }
+.sic.blade { border-radius: 50%; color: #1b1426; font-size: 18px; background: radial-gradient(circle at 40% 35%, #fff, var(--bc) 55%, rgba(0,0,0,0.5)); box-shadow: 0 0 10px var(--bc); }
+.si button.equip { background: linear-gradient(#bfe6ff, #6aa8e0); }
+.ver { position: fixed; right: 10px; bottom: 6px; font-size: 11px; opacity: 0.45; font-family: Georgia, serif; }
