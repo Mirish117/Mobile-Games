@@ -159,3 +159,4 @@ body { font-family: Georgia, "Palatino Linotype", "Book Antiqua", "Times New Rom
 .hearts img.hrt { height: 20px; }
 .chip.port small { font-size: 13px; opacity: 0.85; }
 #mapTop .wt b { color: #e9c977; font-family: Georgia, serif; }
+.chip.arc { color: #bfe6ff; border-color: rgba(127, 216, 255, 0.7); box-shadow: 0 0 12px rgba(127, 216, 255, 0.45); }

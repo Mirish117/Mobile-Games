@@ -67,7 +67,19 @@ const App = {
       this.render(); requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => { });
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      // pick up new versions automatically: check on launch and whenever the app comes back to the foreground
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+        reg.update().catch(() => { });
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => { }); });
+      }).catch(() => { });
+      let reloaded = false;
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!hadController || reloaded || this.state === 'level') return;
+        reloaded = true; location.reload();
+      });
+    }
   },
 
   makeIcons() {
@@ -81,7 +93,7 @@ const App = {
     I.heartFull = hc(true); I.heartEmpty = hc(false);
   },
   load() {
-    try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const d = JSON.parse(raw), s = Object.assign(defSave(), d); s.upg = Object.assign(defSave().upg, d.upg || {}); s.stats = Object.assign(defSave().stats, d.stats || {}); return s; } } catch (e) { }
+    try { const raw = localStorage.getItem(SAVE_KEY); if (raw) { const d = JSON.parse(raw), s = Object.assign(defSave(), d); s.upg = Object.assign(defSave().upg, d.upg || {}); if (s.power === 2) { s.power = 0; s.arcane = Math.max(1, s.arcane || 1); } s.stats = Object.assign(defSave().stats, d.stats || {}); return s; } } catch (e) { }
     return defSave();
   },
   persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch (e) { } },
@@ -211,11 +223,11 @@ const App = {
   },
   mapChanged() {
     const s = this.save, W = WORLDS[s.world], n = this.map.cur();
-    const pw = s.power === 2 ? 'flower' : s.power === 3 ? 'feather' : null;
+    const arcN = s.arcane || 0;
     $('mapTop').innerHTML = `
       <div class="wt"><b>World ${s.world + 1}</b><span>${W.name}</span></div>
       <div class="chips"><span class="chip"><img class="pt" src="${this.icons.doran}">×${s.lives}</span><span class="chip"><img src="${this.icons.coin}">${s.coins}</span>
-      <span class="chip"><img src="${this.icons.rune}">${this.runeTotal()}/${totalRunes()}</span>${pw ? `<span class="chip"><img src="${this.icons[pw]}"></span>` : ''}${s.star ? `<span class="chip"><img src="${this.icons.star}"></span>` : ''}</div>
+      <span class="chip"><img src="${this.icons.rune}">${this.runeTotal()}/${totalRunes()}</span>${arcN ? `<span class="chip"><img src="${this.icons.flower}">${['I', 'II', 'III'][arcN - 1]}</span>` : ''}${s.power === 3 ? `<span class="chip"><img src="${this.icons.feather}"></span>` : ''}${s.star ? `<span class="chip"><img src="${this.icons.star}"></span>` : ''}</div>
       <div class="mbtns"><button data-act="items" aria-label="Item bag">🎒<small>${s.bag.length}</small></button><button data-act="menu" aria-label="Menu">☰</button></div>`;
     let title = '', sub = '', btn = '';
     const runeDots = (id) => { const r = s.runes[id] || []; return [0, 1, 2].map(i => `<i class="rd ${r[i] ? 'on' : ''}"></i>`).join(''); };
@@ -251,7 +263,7 @@ const App = {
   },
   onClear(r) {
     const s = this.save, id = this.run.id;
-    s.power = r.power; s.arcane = r.power === 2 ? (r.arc || 1) : 0;
+    s.power = r.power === 3 ? 3 : 0; s.arcane = r.arc || 0;
     const firstClear = !s.cleared[id];
     s.cleared[id] = true;
     const prev = s.runes[id] || [false, false, false];
@@ -378,7 +390,7 @@ const App = {
       case 'useItem': {
         const k = s.bag[+arg]; if (!k) return;
         if (k === 'heart') { if (s.bonusHeart) { this.toast('A Health Potion is already ready!'); AUDIO.sfx('error'); return; } s.bonusHeart = true; }
-        else if (k === 'flower') { if (s.power === 2 && (s.arcane || 1) >= 3) { this.toast('The Arcane Blade is already at full power!'); AUDIO.sfx('error'); return; } if (s.power === 2) s.arcane = Math.min(3, (s.arcane || 1) + 1); else { s.power = 2; s.arcane = 1; } this.toast('Arcane Blade ' + ['I', 'II', 'III'][s.arcane - 1] + ' ready'); }
+        else if (k === 'flower') { if ((s.arcane || 0) >= 3) { this.toast('The Arcane Blade is already at full power!'); AUDIO.sfx('error'); return; } s.arcane = (s.arcane || 0) + 1; this.toast('Arcane Blade ' + ['I', 'II', 'III'][s.arcane - 1] + ' ready'); }
         else if (k === 'feather') { if (s.power === 3) { this.toast('The Wind Elixir is already active!'); AUDIO.sfx('error'); return; } s.power = 3; }
         else if (k === 'star') { if (s.star) { this.toast('An Emerald Ward is already ready!'); AUDIO.sfx('error'); return; } s.star = true; }
         s.bag.splice(+arg, 1); AUDIO.sfx(k === 'feather' ? 'feather' : 'power'); this.persist(); this.closePanel(); this.mapChanged(); break;
@@ -404,11 +416,11 @@ const App = {
     const pmSeg = Math.round(h.pm * 6);
     const key = [h.arc, h.lives, h.coins, h.runes.join(), pmSeg, h.pm >= 1, h.power, h.star, h.shield, h.hp, h.maxHp, h.boss ? Math.round(h.boss.hp * 40) : -1].join('|');
     if (key === this.hudKey) return; this.hudKey = key;
-    const pw = h.power === 2 ? 'flower' : h.power === 3 ? 'feather' : null;
+
     const runes = [0, 1, 2].map(i => `<img class="${h.runes[i] ? '' : h.prev[i] ? 'half' : 'ghost'}" src="${this.icons.rune}">`).join('');
     const pm = [0, 1, 2, 3, 4, 5].map(i => `<i class="${i < pmSeg ? 'on' : ''}">▶</i>`).join('') + `<b class="${h.pm >= 1 ? 'on' : ''}">P</b>`;
     const hearts = Array.from({ length: Math.max(h.maxHp, h.hp) }, (_, i) => `<img class="hrt" src="${i < h.hp ? this.icons.heartFull : this.icons.heartEmpty}">`).join('');
-    $('hudL').innerHTML = `<span class="chip port"><img class="pt" src="${this.icons.doran}"><span class="hearts">${hearts}</span><small>×${h.lives}</small></span><span class="chip"><img src="${this.icons.coin}">${h.coins}</span><span class="chip">${runes}</span>${pw ? `<span class="chip"><img src="${this.icons[pw]}">${h.power === 2 ? ['I', 'II', 'III'][Math.max(1, h.arc) - 1] : ''}</span>` : ''}${h.shield ? '<span class="chip">🛡️</span>' : ''}${h.star ? `<span class="chip star"><img src="${this.icons.star}"></span>` : ''}`;
+    $('hudL').innerHTML = `<span class="chip port"><img class="pt" src="${this.icons.doran}"><span class="hearts">${hearts}</span><small>×${h.lives}</small></span><span class="chip"><img src="${this.icons.coin}">${h.coins}</span><span class="chip">${runes}</span>${h.arc > 0 ? `<span class="chip arc"><img src="${this.icons.flower}">${['I', 'II', 'III'][h.arc - 1]}</span>` : ''}${h.power === 3 ? `<span class="chip"><img src="${this.icons.feather}"></span>` : ''}${h.shield ? '<span class="chip">🛡️</span>' : ''}${h.star ? `<span class="chip star"><img src="${this.icons.star}"></span>` : ''}`;
     $('hudP').innerHTML = pm; $('hudP').classList.toggle('hidden', h.power !== 3);
     const hb = $('hBoss');
     if (h.boss) { hb.classList.remove('hidden'); hb.innerHTML = `<b>${h.boss.name}</b><i><s style="width:${Math.max(0, h.boss.hp * 100)}%"></s></i>`; } else hb.classList.add('hidden');
