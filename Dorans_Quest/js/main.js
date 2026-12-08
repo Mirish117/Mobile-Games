@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const LEVEL_WORLD = (id) => +id[0] - 1;
 const totalRunes = () => Object.keys(LEVELS).length * 3;
 
-const BUILD = 7; // shown on the title screen so you can tell the app has updated
+const BUILD = 8; // must match version.json; shown on the title screen. Bump both on every release.
 function defSave() {
   return { v: 1, started: false, lives: 5, coins: 0, power: 0, world: 0, node: 'w1s', unlocked: 0, cleared: {}, runes: {},
     upg: { hearts: 0, blade: 0, dash: 0, boots: 0, magnet: 0, wind: 0, acorn: 0, scarf: 0 }, bag: [], cards: [], star: false, bonusHeart: false, won: false,
@@ -75,12 +75,32 @@ const App = {
         reg.update().catch(() => { });
         document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => { }); });
       }).catch(() => { });
-      let reloaded = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!hadController || reloaded || this.state === 'level') return;
-        reloaded = true; location.reload();
-      });
+      navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) this.updateReady(); });
     }
+    // live updates: on launch, whenever the app returns to the screen, and every few minutes, ask GitHub for the
+    // newest build number (cache-busted, so neither the phone nor GitHub's servers hand back an old answer)
+    if (location.protocol.startsWith('http')) {
+      this.checkUpdate();
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) this.checkUpdate(); });
+      setInterval(() => this.checkUpdate(), 4 * 60 * 1000);
+    }
+  },
+  checkUpdate() {
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
+      .then(v => { if (v && v.build > BUILD) this.updateReady(v.build); }).catch(() => { });
+  },
+  updateReady(build) {
+    if (this.updating) return;
+    // reload at most once per new build, so a slow server can never cause a reload loop
+    const tag = 'dq-update-' + (build || 'sw');
+    try { if (sessionStorage.getItem(tag)) return; } catch (e) { }
+    if (this.state === 'level') { // never yank you out of a level: install as soon as you leave it
+      if (!this.pendingUpdate) this.toast('Update downloaded: it installs when you finish this level');
+      this.pendingUpdate = build || this.pendingUpdate || true; return;
+    }
+    this.updating = true; try { sessionStorage.setItem(tag, '1'); } catch (e) { }
+    const l = $('loading'); if (l) { l.querySelector('span').textContent = 'Updating…'; l.classList.remove('hidden'); }
+    setTimeout(() => location.reload(), 300);
   },
 
   makeIcons() {
@@ -220,6 +240,7 @@ const App = {
       <button class="big" data-act="begin">Begin the quest ▶</button>`);
   },
   toMap() {
+    if (this.pendingUpdate) { this.state = 'map'; this.updateReady(this.pendingUpdate === true ? null : this.pendingUpdate); return; }
     this.closePanel(); this.run = null; this.paused = false;
     this.setMode('map'); this.map.reset(); AUDIO.play('map'); this.mapChanged();
   },
