@@ -540,7 +540,7 @@ const UPGRADES = [
 const SHOP_ITEMS = [
   { id: 'heart', name: 'Health Potion', icon: 'potred', desc: 'Start your next level with +1 bonus heart.', cost: 30 },
   { id: 'flower', name: 'Arcane Elixir', icon: 'potblue', desc: 'Your sword fires magic slashes. Drink more to power it up (up to III); a hit takes it away.', cost: 45 },
-  { id: 'feather', name: 'Wind Elixir', icon: 'potgreen', desc: 'Double jump, glide, and fly at full speed.', cost: 70 },
+  { id: 'feather', name: 'Wind Elixir', icon: 'potgreen', desc: 'An extra mid-air jump, and hold jump to glide on your cape.', cost: 70 },
   { id: 'star', name: 'Emerald Ward', icon: 'gemgreen', desc: 'Start a level invincible.', cost: 90 },
   { id: 'life', name: 'Heartstone', icon: 'gemred', desc: '+1 life right now.', cost: 100 },
 ];
