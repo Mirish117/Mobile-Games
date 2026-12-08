@@ -545,4 +545,13 @@ const SHOP_ITEMS = [
   { id: 'life', name: 'Heartstone', icon: 'gemred', desc: '+1 life right now.', cost: 100 },
 ];
 
-if (typeof module !== 'undefined') module.exports = { LB, LEVELS, WORLDS, BOSSES, UPGRADES, SHOP_ITEMS, ROWS, ENT_CHARS };
+/* Blade Arts: permanent sword styles. Buy once, then equip one at a time. */
+const BLADE_ARTS = [
+  { id: 'steel', name: 'Steel', col: '#eef3ff', desc: 'Doran\'s trusty blade.', cost: 0 },
+  { id: 'fire', name: 'Ember Edge', col: '#ff8a2a', desc: 'Fire blade: hits set foes ablaze for 1 extra damage.', cost: 120 },
+  { id: 'ice', name: 'Frost Fang', col: '#7fdcff', desc: 'Ice blade: hits freeze foes solid; frozen foes can\'t hurt you.', cost: 120 },
+  { id: 'wind', name: 'Gale Cutter', col: '#4fe08a', desc: 'Wind blade: hits blast foes far back, and magic slashes fly faster and farther.', cost: 140 },
+  { id: 'stone', name: 'Stonebreaker', col: '#c9a46c', desc: 'Stone blade: smashes straight through knights\' shields.', cost: 160 },
+];
+
+if (typeof module !== 'undefined') module.exports = { LB, LEVELS, WORLDS, BOSSES, UPGRADES, SHOP_ITEMS, BLADE_ARTS, ROWS, ENT_CHARS };

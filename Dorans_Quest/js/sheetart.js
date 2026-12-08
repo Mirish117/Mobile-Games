@@ -37,6 +37,19 @@ const SPR = (() => {
     if (sub) { sx += fw * sub[0]; sy += fh * sub[1]; fw *= sub[2]; fh *= sub[3]; }
     ctx.drawImage(imgs.sprites, sx, sy, fw, fh, x, y, w, h);
   }
+  /* draw a frame recoloured to `col` (cached per colour) into a box */
+  const tintCache = {};
+  function tinted(ctx, key, col, x, y, w, h) {
+    const k = key + col; let c = tintCache[k];
+    if (!c) {
+      const f = fr(key, 0); if (!f) return;
+      c = document.createElement('canvas'); c.width = f[2]; c.height = f[3]; const g = c.getContext('2d');
+      g.drawImage(imgs.sprites, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
+      g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.72; g.fillStyle = col; g.fillRect(0, 0, f[2], f[3]);
+      tintCache[k] = c;
+    }
+    ctx.drawImage(c, x, y, w, h);
+  }
   const size = (key, i) => { const f = fr(key, i); return f ? [f[2], f[3]] : [0, 0]; };
   function icon(key, i, px, sub) {
     const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d');
@@ -118,5 +131,5 @@ const SPR = (() => {
       ctx.restore();
     }
   }
-  return { load, get ready() { return ready; }, imgs, fr, draw, box, size, icon, terrain, block, background, BLOCK_KEY };
+  return { load, get ready() { return ready; }, imgs, fr, draw, box, tinted, size, icon, terrain, block, background, BLOCK_KEY };
 })();

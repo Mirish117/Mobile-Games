@@ -25,6 +25,15 @@ const FOES = {
   cultist: { hp: 2, w: 12, h: 22, sp: 0, ai: 'shooter', sc: 1.12, shot: 'orb', coins: 2 },
 };
 const FOE_FACE = { wolf: -1, boar: -1, spider: 1 }; // sprites drawn facing left get -1
+/* blade styles (bought at the Merchant's Camp) and Arcane Blade level colours */
+const BLADE_FX = {
+  steel: { col: '#eef3ff', glow: '#b9c8ff' },
+  fire:  { col: '#ffa040', glow: '#ff4a12' },
+  ice:   { col: '#c8f6ff', glow: '#4fc8ff' },
+  wind:  { col: '#d2ffe0', glow: '#3fe08a' },
+  stone: { col: '#e0c08e', glow: '#a07a4a' },
+};
+const ARC_COL = ['#4fc3ff', '#c06bff', '#ffc93a']; // Arcane I blue, II violet, III gold
 const DECO = {
   forest: { small: ['bush', 'fern', 'blueflower', 'daisy', 'mushroom2', 'lavender', 'grass', 'redflowers', 'rocks'], big: ['mossrock', 'stump', 'pinkbush'] },
   grove: { small: ['fern', 'mushroom2', 'rocks', 'grass', 'mushroom2'], big: ['mossrock', 'stump'] },
@@ -39,6 +48,7 @@ const DECO_MAP = { house: 'tent', palm: 'pillar', tree: 'mossrock' };
 class Run {
   constructor(id, save, hooks) {
     this.id = id; this.def = LEVELS[id]; this.save = save; this.hooks = hooks || {};
+    this.blade = save.blade && save.blades && save.blades[save.blade] && BLADE_FX[save.blade] ? save.blade : 'steel';
     this.style = this.def.style; this.st = WORLD_STYLE[this.style]; this.wi = +id[0] - 1;
     const b = new LB(this.def.w); this.def.build(b);
     this.w = this.def.w; this.spawns = []; this.goalX = null; this.start = { x: 3, y: 12 };
@@ -281,8 +291,10 @@ class Run {
     if (inp.actP && p.atk <= 0 && p.dash <= 0 && !stunned) {
       p.atk = 20; p.atkHits = new Set(); AUDIO.sfx('spin');
       if (p.arc > 0) {
-        const lv = Math.max(1, p.arc), sz = [16, 20, 22][lv - 1], angs = lv >= 3 ? [-0.22, 0, 0.22] : [0];
-        for (const a of angs) this.ents.push({ t: 'pfire', x: p.x + p.w / 2 + p.face * 8 - sz / 2, y: p.y + 10 - sz / 2, w: sz, h: sz, vx: 4.6 * p.face * Math.cos(a), vy: 4.6 * Math.sin(a), life: 55 + lv * 8, act: true, face: p.face, dmg: lv >= 2 ? 2 : 1, pierce: lv >= 2, hits: new Set(), lv });
+        // I: one blade · II: two blades · III: three bigger blades
+        const lv = Math.max(1, p.arc), sz = [16, 18, 22][lv - 1], angs = [[0], [-0.12, 0.12], [-0.24, 0, 0.24]][lv - 1];
+        const wind = this.blade === 'wind', sp = wind ? 5.8 : 4.6, life = (55 + lv * 8) * (wind ? 1.3 : 1);
+        for (const a of angs) this.ents.push({ t: 'pfire', x: p.x + p.w / 2 + p.face * 8 - sz / 2, y: p.y + 10 - sz / 2 + a * 34, w: sz, h: sz, vx: sp * p.face * Math.cos(a), vy: sp * Math.sin(a), life, act: true, face: p.face, dmg: lv >= 3 ? 2 : 1, pierce: lv >= 2, hits: new Set(), lv });
       }
     }
     if (p.atk > 0) { p.atk--; if (p.atk <= 16 && p.atk >= 8) this.swordHit(); }
@@ -331,7 +343,7 @@ class Run {
     const p = this.player, hb = this.swordBox(), dmg = this.save.upg.blade ? 2 : 1;
     for (const e of this.ents) {
       if (e.dead || p.atkHits.has(e) || !overlap(hb, e)) continue;
-      if (e.t === 'foe' && e.st !== 'dead') { p.atkHits.add(e); this.hitFoe(e, dmg, p.face); this.shake = Math.max(this.shake, 3); }
+      if (e.t === 'foe' && e.st !== 'dead') { p.atkHits.add(e); this.hitFoe(e, dmg, p.face, this.blade); this.shake = Math.max(this.shake, 3); }
       else if (e.t === 'boss') { p.atkHits.add(e); this.hitBoss(e, dmg); }
       else if (e.t === 'efire') { e.dead = true; this.puff(e.x + 4, e.y + 4, 3); AUDIO.sfx('kick'); }
     }
@@ -413,21 +425,25 @@ class Run {
     const pb = e.y + e.h;
     if (e.turnT > 0) e.turnT--;
     if (e.hopT > 0) e.hopT--;
+    const pv = e.vx, paused = e.pauseT > 0; if (paused) { e.pauseT--; e.vx = 0; }
     const wasG = e.onGround, h = this.moveX(e);
     if (h) {
       // a 1-tile step with room above: hop onto it instead of turning around
       const bot = Math.floor((e.y + e.h - 0.01) / TS);
       if (hop && wasG && h.ty === bot && h.c !== '^' && !isSolid(this.tile(h.tx, bot - 1)) && this.freeAbove(h.tx, bot, e.h)) { e.vy = -4.4; e.onGround = false; e.blocked = false; e.hopT = 24; }
       else if (e.hopT > 0) e.blocked = false; // still rising past the step: keep pushing forward
-      else { e.vx = -e.vx; e.face = -e.face; e.blocked = true; e.turnT = 70; }
+      else { e.vx = -e.vx; e.face = -e.face; e.blocked = true; e.turnT = 70; if (e.st === 'walk') e.pauseT = 26; }
     } else e.blocked = false;
     this.moveY(e, false);
     if (!e.onGround) this.landPlats(e, pb, false);
     e.ledge = false;
     if (ledge && e.onGround && e.vx !== 0) {
       const tx = Math.floor((e.vx > 0 ? e.x + e.w + 1 : e.x - 1) / TS), ty = Math.floor((e.y + e.h + 2) / TS), c = this.tile(tx, ty);
-      if (!isSolid(c) && c !== '-' && !isSlope(c) && !isSlope(this.tile(tx, ty - 1)) && !isSolid(this.tile(tx, ty + 1)) && !this.platUnder(e)) { e.vx = -e.vx; e.face = -e.face; e.ledge = true; e.turnT = 70; }
+      const walkable = k => isSolid(k) || k === '-' || isSlope(k);
+      if (!walkable(c) && !isSlope(this.tile(tx, ty - 1)) && !walkable(this.tile(tx, ty + 1)) && !this.platUnder(e)) { e.vx = -e.vx; e.face = -e.face; e.ledge = true; e.turnT = 70; if (e.st === 'walk') e.pauseT = 26; }
     }
+    e.idle = paused;
+    if (paused && e.vx === 0) e.vx = pv;
   }
   updFoe(e) {
     const D = FOES[e.kind], p = this.player;
@@ -439,6 +455,11 @@ class Run {
       if (e.tm <= 0) { e.st = 'walk'; e.vx = e.face * D.sp; }
       return;
     }
+    if (e.burn > 0) {
+      e.burn--; if (this.frame % 4 === 0) this.parts.push({ k: 'spk', x: e.x + Math.random() * e.w, y: e.y + e.h * (0.3 + Math.random() * 0.6), vx: 0, vy: -0.9, life: 14, col: '#ff7a1a' });
+      if (e.burn === 0) { this.hitFoe(e, 1, 0); if (e.st === 'dead' || e.st === 'hurt') return; }
+    }
+    if (e.frozen > 0) { e.frozen--; e.vx = 0; if (D.ai !== 'flyer') { this.gravity(e); this.moveY(e, false); } return; }
     const dx = (p.x + p.w / 2) - (e.x + e.w / 2), dy = (p.y + p.h) - (e.y + e.h), adx = Math.abs(dx), sdx = Math.sign(dx) || e.face;
     if (e.cd > 0) e.cd--;
     switch (D.ai) {
@@ -492,10 +513,11 @@ class Run {
         break;
     }
   }
-  hitFoe(e, dmg, dir) {
+  hitFoe(e, dmg, dir, elem) {
     if (e.st === 'dead') return false;
     const D = FOES[e.kind];
-    if (D.shield && dir && e.st !== 'attack' && e.st !== 'hurt' && dir === -e.face && dmg < 5) {
+    if (elem === 'stone' && D.shield && dir === -e.face && dmg < 5) { this.text(e.x - 4, e.y - 6, 'SHATTER', '#e0c08e'); this.shake = Math.max(this.shake, 5); for (let i = 0; i < 6; i++) this.parts.push({ k: 'deb', x: e.x + e.w / 2, y: e.y + 8, vx: dir * (0.5 + Math.random() * 2), vy: -1 - Math.random() * 2, life: 30, col: '#8c7a62' }); }
+    else if (D.shield && dir && e.st !== 'attack' && e.st !== 'hurt' && dir === -e.face && dmg < 5) {
       e.vx = dir * 1.4; AUDIO.sfx('shell'); for (let i = 0; i < 4; i++) this.parts.push({ k: 'spk', x: e.x + e.w / 2 - dir * 6, y: e.y + 8, vx: -dir * (1 + Math.random()), vy: -Math.random() * 2, life: 14 });
       this.text(e.x - 2, e.y - 6, 'BLOCK', '#cfd8e8'); return false;
     }
@@ -506,7 +528,12 @@ class Run {
       this.save.stats.enemies = (this.save.stats.enemies || 0) + 1;
       for (let i = 0; i < D.coins; i++) { this.parts.push({ k: 'coin', x: e.x + e.w / 2 - 5 + (i - D.coins / 2) * 5, y: e.y - 6, vy: -4 - i * 0.4, life: 26 }); }
       this.save.coins += D.coins; this.coinsGot += D.coins; AUDIO.sfx('coin');
-    } else { e.st = 'hurt'; e.tm = 14; e.vx = dir * 2.2; if (D.ai !== 'flyer') e.vy = -1.4; AUDIO.sfx('kick'); }
+    } else {
+      e.st = 'hurt'; e.tm = 14; e.vx = dir * 2.2; if (D.ai !== 'flyer') e.vy = -1.4; AUDIO.sfx('kick');
+      if (elem === 'fire' && !(e.burn > 0)) { e.burn = 55; this.text(e.x - 2, e.y - 6, 'BURN', '#ffa040'); }
+      else if (elem === 'ice') { e.frozen = 80; this.text(e.x - 2, e.y - 6, 'FROZEN', '#c8f6ff'); }
+      else if (elem === 'wind') { e.vx = dir * 4.6; if (D.ai !== 'flyer') e.vy = -2.6; e.tm = 20; }
+    }
     return true;
   }
   updItem(e) {
@@ -519,11 +546,12 @@ class Run {
   }
   updSlash(e) {
     e.x += e.vx; e.y += e.vy || 0;
+    if (this.frame % 3 === 0) this.parts.push({ k: 'spk', x: e.x + e.w / 2 - e.face * 4, y: e.y + e.h / 2 + (Math.random() - 0.5) * e.h * 0.6, vx: -e.face * 0.4, vy: this.blade === 'fire' ? -0.5 : this.blade === 'stone' ? 0.8 : 0, life: 12, col: this.blade === 'steel' ? ARC_COL[e.lv - 1] : BLADE_FX[this.blade].glow });
     if (--e.life <= 0 || isSolid(this.tile(Math.floor((e.x + e.w / 2) / TS), Math.floor((e.y + e.h / 2) / TS)))) { e.dead = true; this.puff(e.x + e.w / 2, e.y + e.h / 2, 3); return; }
     const dmg = e.dmg || 1;
     for (const o of this.ents) {
       if (o.dead || !overlap(o, e) || (e.hits && e.hits.has(o))) continue;
-      if (o.t === 'foe' && o.st !== 'dead') { this.hitFoe(o, dmg, Math.sign(e.vx)); if (!e.pierce) { e.dead = true; return; } e.hits.add(o); }
+      if (o.t === 'foe' && o.st !== 'dead') { this.hitFoe(o, dmg, Math.sign(e.vx), this.blade); if (!e.pierce) { e.dead = true; return; } e.hits.add(o); }
       else if (o.t === 'boss') { this.hitBoss(o, dmg); e.dead = true; return; }
       else if (o.t === 'efire') { o.dead = true; this.puff(o.x, o.y, 3); if (!e.pierce) { e.dead = true; return; } }
     }
@@ -638,7 +666,7 @@ class Run {
         case 'foe':
           if (e.st === 'dead') break;
           if (p.star > 0) { this.hitFoe(e, 99, Math.sign(e.x - p.x) || 1); break; }
-          if (p.dash > 0) break;
+          if (p.dash > 0 || e.frozen > 0) break;
           this.hurt(e.x + e.w / 2); break;
         case 'wave': this.hurt(e.x + 5); break;
         case 'efire': if (p.star > 0 || p.dash > 0) { e.dead = true; break; } this.hurt(e.x + 4); e.dead = true; break;
@@ -854,7 +882,7 @@ class Run {
     else if (e.st === 'hurt') i = 3;
     else if (e.st === 'attack' || e.st === 'charge' || e.st === 'leap') i = 2;
     else if (D.ai === 'flyer') i = (f >> 4) % 2;
-    else if (Math.abs(e.vx) > 0.05) i = ((f + e.ph * 3) >> 3) % 2;
+    else if (Math.abs(e.vx) > 0.05 && !e.idle) i = ((f + e.ph * 3) >> 3) % 2;
     const alpha = e.st === 'dead' ? Math.min(1, e.tm / 25) : 1;
     if (e.flash > 0 && (f >> 1) % 2) return;
     const face = e.face * (FOE_FACE[e.kind] || 1);
@@ -862,6 +890,8 @@ class Run {
     if (D.ai === 'flyer') ART.glow(ctx, e.x + e.w / 2, e.y + e.h / 2, 18, '#5fd8ff', 0.25);
     if (e.kind === 'cultist' && e.st === 'attack') ART.glow(ctx, e.x + e.w / 2 + e.face * 6, e.y + 4, 14, '#c86bff', 0.6);
     SPR.draw(ctx, e.kind, i, e.x + e.w / 2, e.y + e.h + 1 + bob, DK * D.sc, face, alpha);
+    if (e.frozen > 0) { ctx.save(); ctx.globalAlpha = Math.min(1, e.frozen / 20) * 0.5; ctx.fillStyle = '#bff0ff'; ART.rr(ctx, e.x - 2, e.y - 2, e.w + 4, e.h + 3, 3); ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.8; ctx.stroke(); ctx.restore(); }
+    if (e.burn > 0) ART.glow(ctx, e.x + e.w / 2, e.y + e.h / 2, e.w, '#ff6a1a', 0.35 + 0.15 * Math.sin(f * 0.5));
   }
   drawBoss(ctx, e) {
     const f = this.frame, key = ['warlord', 'wyvern', 'necro'][e.kind], scale = [0.3, 0.27, 0.28][e.kind];
@@ -879,7 +909,11 @@ class Run {
   }
   drawShot(ctx, e) {
     const f = this.frame;
-    if (e.t === 'pfire') { const r = e.w / 2 + 2, cx = e.x + e.w / 2, cy = e.y + e.h / 2; ART.glow(ctx, cx, cy, r * 2, e.lv >= 2 ? '#b98bff' : '#7fd8ff', 0.55); ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.atan2(e.vy || 0, Math.abs(e.vx)) * e.face); ctx.scale(e.face, 1); SPR.box(ctx, 'slash', 0, -r, -r, r * 2, r * 2); ctx.restore(); return; }
+    if (e.t === 'pfire') {
+      const r = e.w / 2 + 2, cx = e.x + e.w / 2, cy = e.y + e.h / 2, fx = BLADE_FX[this.blade], col = this.blade === 'steel' ? ARC_COL[e.lv - 1] : fx.col;
+      ART.glow(ctx, cx, cy, r * 2.1, this.blade === 'steel' ? col : fx.glow, 0.6);
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.atan2(e.vy || 0, Math.abs(e.vx)) * e.face); ctx.scale(e.face, 1); SPR.tinted(ctx, 'slash', col, -r, -r, r * 2, r * 2); ctx.restore(); return;
+    }
     const k = e.kind || 'orb', col = { arrow: null, orb: '#c86bff', fireball: '#ff8a1f' }[k];
     if (col) ART.glow(ctx, e.x + 4, e.y + 4, 14, col, 0.55);
     const key = k === 'arrow' ? 'arrow' : k === 'fireball' ? 'fireball' : 'orb';
@@ -915,17 +949,29 @@ class Run {
     if (p.onGround && !this.dead) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ART.blob(ctx, cx, p.y + p.h, 8, 1.6); ctx.fill(); }
     if (p.star > 0) ART.glow(ctx, cx, p.y + p.h / 2, 26, '#9bff6a', 0.5 + 0.2 * Math.sin(f * 0.4));
     if (p.power === 3) ART.glow(ctx, cx, p.y + p.h / 2, 20, '#7dff9a', 0.22 + 0.08 * Math.sin(f * 0.2));
-    if (p.arc > 0) ART.glow(ctx, cx + p.face * 10, p.y + 10, 10 + p.arc * 5, '#7fd8ff', (p.atk > 0 ? 0.5 : 0.12 + 0.06 * Math.sin(this.frame * 0.15)) + p.arc * 0.05);
+    if (p.arc > 0) ART.glow(ctx, cx + p.face * 10, p.y + 10, 10 + p.arc * 5, ARC_COL[p.arc - 1], (p.atk > 0 ? 0.5 : 0.12 + 0.06 * Math.sin(this.frame * 0.15)) + p.arc * 0.05);
+    else if (this.blade !== 'steel' && !this.dead) ART.glow(ctx, cx + p.face * 9, p.y + 12, 9, BLADE_FX[this.blade].glow, 0.12 + 0.05 * Math.sin(f * 0.15));
     const bob = key === 'doran_run' ? -Math.abs(Math.sin(p.phase * Math.PI)) * 0.8 : 0;
     SPR.draw(ctx, key, i, cx, fy + bob, DK, p.face);
+    if (p.atk > 4 && !this.dead) this.drawSwing(ctx, cx, p.y + 13, p.face, (20 - p.atk) / 15);
     if (p.shield > 0 && !this.dead) ART.glow(ctx, cx, p.y + 6, 12, '#cfd8e8', 0.18);
+  }
+  /* crescent sword trail, coloured by the equipped blade style */
+  drawSwing(ctx, x, y, face, t) {
+    const fx = BLADE_FX[this.blade], a1 = -1.5 + 2.5 * Math.min(1, t), R = 17, fade = t < 0.75 ? 1 : Math.max(0, (1 - t) * 4);
+    ctx.save(); ctx.translate(x + face * 2, y); ctx.scale(face, 1); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+    for (const [w, al, c] of [[7, 0.28, fx.glow], [3.6, 0.6, fx.col], [1.3, 0.9, '#ffffff']]) {
+      ctx.globalAlpha = al * fade; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(0, 0, R, Math.max(-1.5, a1 - 1.6), a1); ctx.stroke();
+    }
+    ctx.restore();
+    if (this.blade !== 'steel' && this.frame % 2 === 0 && t < 0.8) this.parts.push({ k: 'spk', x: x + face * (2 + Math.cos(a1) * R), y: y + Math.sin(a1) * R, vx: face * 0.3, vy: this.blade === 'fire' ? -0.7 : 0.3, life: 12, col: fx.glow });
   }
   drawParts(ctx) {
     const f = this.frame;
     for (const q of this.parts) {
       if (q.k === 'coin' || q.k === 'mag') this.drawCoin(ctx, q.x + 5, q.y + 7, f * 3);
       else if (q.k === 'deb') { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.life * 0.2); ctx.fillStyle = q.col; ctx.fillRect(-2.5, -1.2, 5, 2.4); ctx.restore(); }
-      else if (q.k === 'spk') ART.glow(ctx, q.x, q.y, 5, '#fff3b0', q.life / 20);
+      else if (q.k === 'spk') ART.glow(ctx, q.x, q.y, 5, q.col || '#fff3b0', q.life / 20);
       else if (q.k === 'ghost') { ctx.save(); ctx.globalAlpha = q.life / 12 * 0.35; SPR.draw(ctx, 'doran_dash', 0, q.x + 6, q.y + 25, DK, q.face); ctx.restore(); }
       else if (q.k === 'boom') { const s = (20 - q.life) / 20; ctx.save(); ctx.globalAlpha = 1 - s; SPR.box(ctx, 'boom', 0, q.x - 8 - s * 6, q.y - 8 - s * 6, 16 + s * 12, 16 + s * 12); ctx.restore(); }
       else if (q.k === 'puff' || q.k === 'dust') { const a = q.k === 'dust' ? q.life / 32 * 0.55 : q.life / 18 * 0.8; ctx.fillStyle = `rgba(220,210,190,${a})`; ART.blob(ctx, q.x, q.y, (q.r || 3) + (32 - q.life) * 0.08, (q.r || 3) + (32 - q.life) * 0.08); ctx.fill(); }
