@@ -2,8 +2,8 @@
    Always tries the network first (bypassing the HTTP cache) so a new version on GitHub reaches
    home-screen installs right away; falls back to the cached copy when offline. */
 const V = 'dorans-quest-v8';
-const FILES = ['./', 'index.html', 'css/style.css', 'js/levels.js', 'js/atlas.js', 'js/art.js', 'js/sheetart.js', 'js/audio.js', 'js/game.js', 'js/map.js', 'js/main.js',
-  'assets/sprites.png', 'assets/bg_forest.jpg', 'assets/bg_ruins.jpg', 'assets/bg_castle.jpg', 'assets/scene_forest.jpg', 'assets/scene_ruins.jpg', 'assets/hero.jpg', 'assets/portrait.jpg',
+const FILES = ['./', 'index.html', 'css/style.css', 'js/levels.js', 'js/atlas.js', 'js/art.js', 'js/bossrig.js', 'js/bossanim.js', 'js/sheetart.js', 'js/audio.js', 'js/game.js', 'js/map.js', 'js/main.js',
+  'assets/sprites.png', 'assets/bosses.png', 'assets/bg_forest.jpg', 'assets/bg_ruins.jpg', 'assets/bg_castle.jpg', 'assets/scene_forest.jpg', 'assets/scene_ruins.jpg', 'assets/hero.jpg', 'assets/portrait.jpg',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-180.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(V).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).catch(() => { })); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
