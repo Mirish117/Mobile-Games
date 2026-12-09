@@ -1,7 +1,6 @@
 'use strict';
-/* Doran's Quest: original dark-fantasy soundtrack and sound effects, synthesized live with Web Audio (no audio files).
-   Instruments: harp/lute pluck, wooden flute, string pad, choir, organ, staccato strings, horn, bells, bass,
-   taiko / frame drum / toms / snare / shaker / gong, all through a shared hall reverb and echo.
+/* Doran's Quest: original gothic action-rock soundtrack and sound effects, synthesized live with Web Audio (no audio files).
+   Band: tonewheel organ, harpsichord, distorted lead guitar, palm-muted rhythm guitar, picked bass, rock drum kit, in a tight room.
    Every piece is built around "Doran's theme", a rising D-minor motif (D, A, G-F-G-A). */
 const AUDIO = (() => {
   let ctx = null, ac = null, master, sfxBus, musBus, musOut, revIn, echoIn, echoFb, noiseBuf;
@@ -14,9 +13,9 @@ const AUDIO = (() => {
     const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.connect(c.destination);
     master = c.createGain(); master.gain.value = 0.8; master.connect(comp);
     // hall reverb: generated impulse (stereo decaying noise)
-    const len = Math.floor(c.sampleRate * 2.8), ir = c.createBuffer(2, len, c.sampleRate);
-    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
-    const rev = c.createConvolver(); rev.buffer = ir; const revOut = c.createGain(); revOut.gain.value = 0.55; rev.connect(revOut); revOut.connect(master);
+    const len = Math.floor(c.sampleRate * 1.1), ir = c.createBuffer(2, len, c.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4); }
+    const rev = c.createConvolver(); rev.buffer = ir; const revOut = c.createGain(); revOut.gain.value = 0.3; rev.connect(revOut); revOut.connect(master);
     revIn = c.createGain(); revIn.connect(rev);
     // echo (used by the cave / sunken-hall pieces)
     const dl = c.createDelay(1.5); dl.delayTime.value = 0.42; echoFb = c.createGain(); echoFb.gain.value = 0.32;
@@ -104,104 +103,143 @@ const AUDIO = (() => {
       osc('sine', f, t, end + 0.3, lp); const h = ac.createGain(); h.gain.value = 0.45; h.connect(lp); osc('triangle', f, t, end + 0.3, h);
     },
   };
-  const DRUM = {
-    K(t, v, out) { const o = osc('sine', 110, t, t + 0.6, perc(t, v * 1.1, 0.55, out)); o.frequency.exponentialRampToValueAtTime(42, t + 0.4); noise(t, 0.09, v * 0.5, 'lowpass', 320, 0.7, out); }, // taiko
-    f(t, v, out) { const o = osc('sine', 190, t, t + 0.25, perc(t, v * 0.7, 0.2, out)); o.frequency.exponentialRampToValueAtTime(95, t + 0.16); noise(t, 0.06, v * 0.35, 'bandpass', 700, 1.2, out); }, // frame drum
-    t(t, v, out) { const o = osc('sine', 150, t, t + 0.35, perc(t, v * 0.75, 0.3, out)); o.frequency.exponentialRampToValueAtTime(85, t + 0.25); }, // tom
-    s(t, v, out) { noise(t, 0.16, v * 0.55, 'bandpass', 1900, 0.9, out); osc('triangle', 210, t, t + 0.1, perc(t, v * 0.3, 0.08, out)); }, // snare
-    r(t, v, out) { for (let i = 0; i < 4; i++) noise(t + i * 0.045, 0.06, v * (0.18 + i * 0.08), 'bandpass', 1900, 0.9, out); }, // snare roll
-    h(t, v, out) { noise(t, 0.05, v * 0.22, 'highpass', 6500, 0.7, out); }, // shaker
-    G(t, v, out) { for (const [m, a, d] of [[1, 1, 3.2], [1.48, 0.5, 2.4], [2.33, 0.3, 1.6], [3.1, 0.18, 1]]) { const o = osc('sine', 62 * m, t, t + d, perc(t, v * 0.55 * a, d, out)); o.frequency.exponentialRampToValueAtTime(58 * m, t + d); } noise(t, 0.4, v * 0.2, 'lowpass', 500, 0.7, out); }, // gong / bell toll
-    B(t, v, out) { INST.bell(98, t, 2, v * 0.5, out); INST.bell(196.5, t, 2, v * 0.2, out); }, // low funeral bell
+  /* rock instruments */
+  const shapeCache = {};
+  function shaper(k, dest, cheap) { // overdrive / distortion
+    if (!shapeCache[k] || shapeCache[k].ac !== ac) { const n = 1025, cv = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i * 2 / (n - 1) - 1; cv[i] = (1 + k) * x / (1 + k * Math.abs(x)) ; } shapeCache[k] = { ac, cv }; }
+    const w = ac.createWaveShaper(); w.curve = shapeCache[k].cv; w.oversample = cheap ? 'none' : '2x'; w.connect(filt('highpass', 40, 0.7, dest)); return w;
+  }
+  Object.assign(INST, {
+    lead(f, t, dur, v, out) { // distorted lead guitar with vibrato on held notes
+      const end = t + dur, g = env(t, 0.008, v, 0.4, 0.7, 0.09, end, out);
+      const cab = filt('lowpass', 3400, 0.9, g), pk = ac.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 1400; pk.gain.value = 5; pk.connect(cab);
+      const ws = shaper(30, pk), pre = ac.createGain(); pre.gain.value = 0.9; pre.connect(ws); const hp = filt('highpass', 160, 0.7, pre);
+      const o1 = osc('sawtooth', f, t, end + 0.3, hp, -9), o2 = osc('sawtooth', f, t, end + 0.3, hp, 9);
+      if (dur > 0.28) { const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.012, t + Math.min(0.45, dur)); lfo.connect(lg); lg.connect(o1.frequency); lg.connect(o2.frequency); lfo.start(t); lfo.stop(end + 0.3); }
+    },
+    gtr(f, t, dur, v, out, open) { // power chord: palm-muted chug, or ringing when open
+      const d = open ? dur : 0.11, g = open ? env(t, 0.005, v, 0.5, 0.6, 0.12, t + dur, out) : perc(t, v, d + 0.06, out);
+      const cab = filt('lowpass', open ? 2600 : 1300, 0.8, g), ws = shaper(45, cab, true), hp = filt('highpass', 90, 0.7, ws);
+      for (const [m, dt] of [[1, -6], [1.4983, 5], [2, 3]]) osc('sawtooth', f * m, t, t + d + 0.2, hp, dt);
+    },
+    harpsi(f, t, dur, v, out) { // bright plucked harpsichord
+      const dec = Math.min(1.1, 0.35 + dur), g = perc(t, v, dec, out), lp = filt('lowpass', 1, 0.6, g), hp = filt('highpass', 260, 0.7, lp);
+      lp.frequency.setValueAtTime(Math.min(11000, f * 14), t); lp.frequency.exponentialRampToValueAtTime(Math.max(1200, f * 4), t + dec);
+      osc('sawtooth', f, t, t + dec, hp, -3); osc('square', f * 2, t, t + dec * 0.6, perc(t, 0.25, dec * 0.6, hp), 4);
+    },
+    rorgan(f, t, dur, v, out) { // tonewheel rock organ with tremolo
+      const end = t + dur, g = env(t, 0.012, v, 0, 1, 0.07, end, out), trem = ac.createGain(); trem.gain.value = 1; trem.connect(g);
+      const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 6.4; lg.gain.value = 0.16; lfo.connect(lg); lg.connect(trem.gain); lfo.start(t); lfo.stop(end + 0.4);
+      const sat = shaper(3, filt('lowpass', 5000, 0.5, trem));
+      for (const [m, a] of [[0.5, 0.55], [1, 0.75], [1.5, 0.35], [2, 0.5], [4, 0.18]]) { const gg = ac.createGain(); gg.gain.value = a; gg.connect(sat); osc('sine', f * m, t, end + 0.4, gg); }
+    },
+    ebass(f, t, dur, v, out) { // picked electric bass
+      const end = t + dur * 0.92, g = env(t, 0.004, v, 0.18, 0.55, 0.05, end, out), lp = filt('lowpass', 1, 1.1, g);
+      lp.frequency.setValueAtTime(1500, t); lp.frequency.exponentialRampToValueAtTime(380, t + 0.25);
+      osc('sawtooth', f, t, end + 0.2, lp); const sub = ac.createGain(); sub.gain.value = 0.7; sub.connect(g); osc('sine', f, t, end + 0.2, sub);
+    },
+  });
+  const DRUM = { // rock kit
+    k(t, v, out) { const o = osc('sine', 160, t, t + 0.3, perc(t, v * 1.25, 0.28, out)); o.frequency.exponentialRampToValueAtTime(48, t + 0.12); noise(t, 0.012, v * 0.5, 'highpass', 3000, 0.7, out); },
+    s(t, v, out) { noise(t, 0.17, v * 0.7, 'highpass', 1500, 0.6, out); noise(t, 0.08, v * 0.4, 'bandpass', 4500, 1, out); const o = osc('triangle', 230, t, t + 0.1, perc(t, v * 0.55, 0.09, out)); o.frequency.exponentialRampToValueAtTime(170, t + 0.08); },
+    h(t, v, out) { noise(t, 0.035, v * 0.22, 'highpass', 8500, 0.7, out); },
+    o(t, v, out) { noise(t, 0.28, v * 0.2, 'highpass', 7500, 0.7, out); },
+    c(t, v, out) { noise(t, 1.6, v * 0.32, 'highpass', 5200, 0.5, out); noise(t, 0.5, v * 0.2, 'bandpass', 3200, 0.8, out); },
+    t(t, v, out) { const o = osc('sine', 210, t, t + 0.3, perc(t, v * 0.8, 0.26, out)); o.frequency.exponentialRampToValueAtTime(120, t + 0.2); noise(t, 0.03, v * 0.2, 'lowpass', 2000, 0.7, out); },
+    T(t, v, out) { const o = osc('sine', 130, t, t + 0.4, perc(t, v * 0.9, 0.35, out)); o.frequency.exponentialRampToValueAtTime(75, t + 0.3); noise(t, 0.03, v * 0.2, 'lowpass', 1500, 0.7, out); },
   };
 
   /* ── notes & songs ── */
   const NOTE = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
   function freq(tok) { const m = /^([A-G][#b]?)(\d)$/.exec(tok); if (!m) return 0; return 440 * Math.pow(2, (NOTE[m[1]] + (+m[2] + 1) * 12 - 69) / 12); }
   const J = a => a.join(' ');
-  // chord: 'bass|tone tone tone…'  (tones low→high; arps index into them, pads use tones 1-3)
+  // chord: 'bass|tone tone tone…' (tones low→high; harpsichord arps index into them, organ pads use tones 1-3)
   const CH = {
-    Dm: 'D2|D3 A3 D4 F4 A4', Bb: 'Bb1|Bb2 F3 Bb3 D4 F4', F: 'F2|F3 C4 F4 A4 C5', C: 'C2|C3 G3 C4 E4 G4', Gm: 'G1|G2 D3 G3 Bb3 D4', A: 'A1|A2 E3 A3 C#4 E4',
-    Am: 'A1|A2 E3 A3 C4 E4', G: 'G1|G2 D3 G3 B3 D4', E: 'E2|E3 B3 E4 G#4 B4', Em: 'E2|E3 B3 E4 G4 B4', Fe: 'F2|F3 C4 F4 A4 C5', Dmi: 'D2|D3 A3 D4 F4 A4',
-    Eb: 'Eb2|Eb3 Bb3 Eb4 G4 Bb4', Cm: 'C2|C3 G3 C4 Eb4 G4', Ab: 'Ab1|Ab2 Eb3 Ab3 C4 Eb4', Fm: 'F2|F3 C4 F4 Ab4 C5', GM: 'G1|G2 D3 G3 B3 D4',
-    D: 'D2|D3 A3 D4 F#4 A4', Bm: 'B1|B2 F#3 B3 D4 F#4', Fs: 'F#2|F#3 C#4 F#4 A#4 C#5', B: 'B1|B2 F#3 B3 D#4 F#4', EM: 'E2|E3 B3 E4 G#4 B4',
+    Dm: 'D2|D3 A3 D4 F4 A4', Bb: 'Bb1|Bb2 F3 Bb3 D4 F4', C: 'C2|C3 G3 C4 E4 G4', Gm: 'G1|G2 D3 G3 Bb3 D4', A: 'A1|A2 E3 A3 C#4 E4',
+    Am: 'A1|A2 E3 A3 C4 E4', F: 'F1|F2 C3 F3 A3 C4', G: 'G1|G2 D3 G3 B3 D4', E: 'E1|E2 B2 E3 G#3 B3', Em: 'E1|E2 B2 E3 G3 B3',
+    Eb: 'Eb1|Eb2 Bb2 Eb3 G3 Bb3', Cm: 'C2|C3 G3 C4 Eb4 G4', Ab: 'Ab1|Ab2 Eb3 Ab3 C4 Eb4', Fm: 'F1|F2 C3 F3 Ab3 C4',
+    D: 'D2|D3 A3 D4 F#4 A4', Bm: 'B1|B2 F#3 B3 D4 F#4', Fs: 'F#1|F#2 C#3 F#3 A#3 C#4', B: 'B1|B2 F#3 B3 D#4 F#4', Dmi: 'D2|D3 A3 D4 F4 A4',
   };
+  // every bar is 16 sixteenth-notes. mel/mel2 are written in eighths (8 per bar) unless their 4th field is 16.
+  // bass: R root, O octave, F fifth.  gtr: x palm-muted chug, X ringing power chord.  drums: k kick s snare h hat o open hat c crash t/T toms.
   const SONGS = {
-    // Doran's theme: solo flute over harp, the identity of the game
-    title: { bpm: 76, chords: 'Dm Bb F C Dm Bb Gm A', pad: ['pad', 0.05], bass: ['R - - - - - - -', 0.2], arp: ['pluck', '0 1 2 3 4 3 2 1', 0.09],
-      mel: ['flute', 0.17, J(['D4 - - A4 - - G4 F4', 'D4 - - - - - F4 G4', 'A4 - - C5 - - Bb4 A4', 'G4 - - - - - - .', 'D5 - - C5 - A4 - G4', 'F4 - G4 - A4 - D5 -', 'Bb4 - - A4 - G4 - -', 'A4 - - - - - - .'])],
-      drums: ['K . . . . . . .', '. . . . . . . .', 'K . . . . . . .', '. . . . K . . .'], dv: 0.5 },
-    // world map: the theme as a travelling song on lute
-    map: { bpm: 96, chords: 'Dm C Dm C Bb C Dm A', pad: ['pad', 0.035], bass: ['R . . R . . F .', 0.2], arp: ['pluck', '0 2 4 2 3 2 4 2', 0.06],
-      mel: ['pluck', 0.2, J(['D5 - A4 - - - F4 G4', 'E4 - C4 - - - . .', 'D4 - F4 G4 A4 - C5 -', 'G4 - - - - - . .', 'F4 - G4 - A4 - Bb4 -', 'C5 - - Bb4 A4 - G4 -', 'A4 - - D4 - F4 E4 D4', 'E4 - - - - - . .'])],
-      mel2: ['flute', 0.08, J(['. . . . . . . .', '. . . . . . . .', '. . . . . . . .', 'D5 - - - C5 - - -', 'D5 - - - - - - -', 'E5 - - - - - - -', 'F5 - - - - - - -', 'E5 - - - C#5 - - -'])],
-      drums: ['f . h . f f h .'], dv: 0.45 },
-    // Wanderer's Path & the forest: moonlit, adventurous A dorian
-    forest: { bpm: 112, chords: 'Am G Fe G Am G Fe E', pad: ['pad', 0.035], bass: ['R . . R . . R F', 0.22], arp: ['pluck', '0 1 2 3 4 3 2 1', 0.07],
-      mel: ['flute', 0.15, J(['E5 - - D5 C5 - D5 E5', 'D5 - - B4 G4 - - .', 'A4 - C5 - F5 - E5 D5', 'D5 - - - - - B4 -', 'E5 - - G5 A5 - G5 E5', 'D5 - B4 - D5 - G5 -', 'F5 - E5 - D5 - C5 -', 'B4 - - - G#4 - - .'])],
-      drums: ['f . h f . h f h', 'f . h f . h t t'], dv: 0.5 },
-    // Mossy hollows & grottos: E phrygian, dripping bells over a low choir
-    grove: { bpm: 72, chords: 'Em Fe Em Dmi Em Fe GM Fe', pad: ['choir', 0.045], bass: ['R - - - - - - -', 0.18], arp: ['pluck', '0 . . 4 . . 2 .', 0.05], echo: 0.35,
-      mel: ['bell', 0.11, J(['E5 . . . B4 . . .', 'C5 . . . . . A4 .', 'B4 . . G4 . . E4 .', 'F4 . . . . . . .', 'E5 . . . G5 . . .', 'F5 . . . E5 . C5 .', 'D5 . . . B4 . . .', 'C5 . . . . . . .'])],
-      drums: ['K . . . . . . .', '. . . . . . . .'], dv: 0.4 },
-    // Fallen walls & skyward ruins: ancient, D phrygian with a 3+3+2 harp ostinato
-    ruins: { bpm: 100, chords: 'Dm Dm Eb Dm Gm A Dm A', pad: ['pad', 0.035], bass: ['R . . R . . R .', 0.22], arp: ['pluck', '0 2 4 0 2 4 0 2', 0.07],
-      mel: ['flute', 0.15, J(['A4 - - Bb4 A4 - G4 F4', 'E4 - - F4 - - D4 -', 'G4 - - Bb4 - - A4 G4', 'A4 - - - - - - .', 'Bb4 - - D5 C#5 - Bb4 A4', 'C#5 - - E5 - - A4 -', 'D5 - - F5 E5 - D5 C#5', 'D5 - - - A4 - - .'])],
-      drums: ['f . . t . . f h', 'f . . t . . t t'], dv: 0.5 },
-    // Sunken halls & vaults: slow C minor, bells and voices in a flooded echo
-    halls: { bpm: 66, chords: 'Cm Ab Eb Bb Cm Ab Fm GM', pad: ['choir', 0.05], bass: ['R - - - R - - -', 0.18], arp: ['pluck', '0 . 2 . 4 . 2 .', 0.05], echo: 0.4,
-      mel: ['bell', 0.1, J(['G5 . . . Eb5 . . .', 'C5 . . . Eb5 . F5 .', 'G5 . . . Bb5 . G5 .', 'F5 . . . D5 . . .', 'Eb5 . . . G5 . . .', 'C6 . . . Bb5 . Ab5 .', 'G5 . F5 . Eb5 . C5 .', 'D5 . . . B4 . . .'])],
-      drums: ['. . . . . . . .', 'K . . . . . . .'], dv: 0.35 },
-    // Castle approach & battlements: martial G minor, strings, horns and war drums
-    castle: { bpm: 120, chords: 'Gm Gm Eb F Gm Eb Cm D', pad: ['pad', 0.03], bass: ['R . R . R . R R', 0.22], arp: ['str', '0 0 1 0 2 0 1 0', 0.09],
-      mel: ['horn', 0.1, J(['G4 - - - D5 - - -', 'C5 - Bb4 - A4 - Bb4 -', 'G4 - - - Bb4 - Eb5 -', 'D5 - - - - - C5 -', 'Bb4 - - A4 G4 - D5 -', 'Eb5 - - D5 C5 - Bb4 -', 'C5 - - Bb4 A4 - G4 -', 'F#4 - - - - - - .'])],
-      drums: ['K . s . K K s .', 'K . s . K K r .'], dv: 0.55 },
-    // The crypts & haunted gallery: B minor, organ, funeral bell, heartbeat
-    crypt: { bpm: 64, chords: 'Bm GM Bm Fs EM C Bm Fs', pad: ['organ', 0.05], bass: ['R - - - - - - -', 0.16], echo: 0.25,
-      mel: ['choir', 0.07, J(['F#4 - - - - - G4 -', 'B4 - - - A4 - G4 -', 'F#4 - - - D4 - - -', 'C#4 - - - - - . .', 'E4 - - - G4 - B4 -', 'C5 - - - B4 - G4 -', 'F#4 - - - B4 - D5 -', 'C#5 - - - - - . .'])],
-      mel2: ['bell', 0.06, J(['. . . . . . . .', '. . . . . . . F#5', '. . . . . . . .', '. . . . . . E5 .', '. . . . . . . .', '. . . . . . . G5', '. . . . . . . .', '. . . . . . F#5 .'])],
-      drums: ['B . . . K . K .', 'K . K . . . . .', 'K . K . . . . .', 'K . K . . . . .'], dv: 0.45 },
-    // Boss battles: driving E minor, strings, choir, horns, taiko
-    boss: { bpm: 152, chords: 'Em Em C D Em Em C B', pad: ['choir', 0.045], bass: ['R R R R R R O O', 0.22], arp: ['str', '0 0 1 0 0 1 2 1', 0.1],
-      mel: ['horn', 0.11, J(['E4 - - - B4 - - -', 'C5 - B4 - A4 - G4 -', 'E5 - - - D5 - C5 -', 'D5 - - - A4 - - -', 'E4 - G4 - B4 - E5 -', 'F#5 - E5 - D5 - B4 -', 'C5 - - - E5 - G5 -', 'F#5 - - - D#5 - - -'])],
-      drums: ['K . s K K . s .', 'K . s K K s r .'], dv: 0.6 },
-    // Emerald Ward (invincible): bright D lydian harp runs
-    star: { bpm: 168, chords: 'D EM D EM', pad: ['pad', 0.03], bass: ['R . R . R . O .', 0.2], arp: ['pluck', '0 1 2 3 4 3 2 1', 0.07],
-      mel: ['flute', 0.14, J(['A5 - F#5 - D6 - A5 -', 'B5 - G#5 - E6 - B5 -', 'A5 F#5 D6 - E6 - F#6 -', 'G#6 - E6 - B5 - - .'])],
-      drums: ['f h f h s h f h'], dv: 0.45 },
+    // Doran's theme: organ, harpsichord and a singing lead guitar
+    title: { bpm: 92, chords: 'Dm Bb Gm A Dm Bb C A', pad: ['rorgan', 0.05], arp: ['harpsi', '0 2 3 4 3 2 0 2 0 2 3 4 3 2 1 2', 0.05], bass: ['R . . . . . . . R . . . R . O .', 0.2],
+      mel: ['lead', 0.075, J(['D4 - - A4 - - G4 F4', 'E4 - F4 - G4 - A4 -', 'Bb4 - - A4 - - G4 -', 'A4 - - - - - - -', 'D5 - - C5 - A4 - G4', 'F4 - G4 - A4 - D5 -', 'C5 - Bb4 - A4 - G4 -', 'A4 - - - C#5 - E5 -'])],
+      drums: ['c+k . h . h . h . s+h . h . h . h k', 'k . h . h . h . s+h . h . h . h .', 'k . h . h . h . s+h . h . h . h k', 'k . h . h . k . s+h . h . s . t T'], dv: 0.5 },
+    // world map: organ shuffle
+    map: { bpm: 120, chords: 'Dm C Bb A Dm C Gm A', arp: ['harpsi', '0 . 2 . 4 . 2 . 3 . 2 . 4 . 2 .', 0.035], bass: ['R . R . O . R . R . R . O . F .', 0.2],
+      mel: ['rorgan', 0.07, J(['A4 - D5 - E5 - F5 E5', 'D5 - C5 - - - A4 -', 'Bb4 - A4 - G4 - F4 G4', 'A4 - - - E4 - - -', 'A4 - D5 - E5 - F5 G5', 'A5 - G5 - F5 - E5 -', 'D5 - Bb4 - G4 - Bb4 -', 'A4 - - - - - - -'])],
+      drums: ['k . h . s . h . k . k . s . h .'], dv: 0.45 },
+    // the forest: galloping A minor, lead guitar over chugs
+    forest: { bpm: 150, chords: 'Am F G Em Am F G E', bass: ['R R O R R R O R R R O R O R F R', 0.17], gtr: ['x . x x . x x . x . x x . x . .', 0.14], arp: ['harpsi', '0 1 2 3 4 3 2 1 0 1 2 3 4 3 2 1', 0.03],
+      mel: ['lead', 0.07, J(['E5 - - D5 E5 - A5 -', 'G5 - F5 - E5 - D5 -', 'D5 - - C5 D5 - G5 -', 'B4 - - - - - - -', 'C5 - B4 - C5 - E5 -', 'A5 - G5 - F5 - A5 -', 'G5 - F5 - E5 - D5 -', 'E5 - - - G#5 - B5 -'])],
+      drums: ['k . h . s . h k . k h . s . h .', 'k . h . s . h k . k h . s . t T'], dv: 0.55 },
+    // mossy hollows & grottos: E phrygian, organ melody over a harpsichord web
+    grove: { bpm: 100, chords: 'Em F Em Dmi Em F G F', arp: ['harpsi', '0 1 2 4 2 1 0 1 0 1 2 4 3 2 1 2', 0.04], bass: ['R . . . . . R . . . R . . . . .', 0.2],
+      mel: ['rorgan', 0.06, J(['E5 - - - F5 - E5 -', 'C5 - - - A4 - - -', 'B4 - C5 - B4 - G4 -', 'A4 - - - - - - -', 'E5 - - - G5 - F5 -', 'E5 - C5 - A4 - C5 -', 'D5 - - - B4 - G4 -', 'C5 - - - - - - -'])],
+      drums: ['k . . . t . . . . . k . T . . .', 'k . . . t . . . . . k . T . t t'], dv: 0.45 },
+    // ruins: neo-classical harpsichord runs in D harmonic minor
+    ruins: { bpm: 138, chords: 'Dm Gm A Dm Bb Gm Eb A', bass: ['R . R R . R R . R . R R . R O .', 0.18], gtr: ['x . . x . . x . x . . x . . x .', 0.12],
+      mel: ['harpsi', 0.09, J(['D5 E5 F5 G5 A5 - G5 F5', 'Bb5 - A5 G5 F5 - D5 -', 'C#5 D5 E5 F5 G5 - E5 C#5', 'D5 - - - A4 - - -', 'D5 C5 Bb4 A4 Bb4 - D5 -', 'G5 F5 E5 D5 C5 - Bb4 -', 'G4 A4 Bb4 C5 D5 - Eb5 -', 'C#5 - - - E5 - A5 -'])],
+      mel2: ['lead', 0.045, J(['A4 - - - - - - -', 'Bb4 - - - - - - -', 'A4 - - - - - - -', 'F4 - - - - - - -', 'F4 - - - - - - -', 'G4 - - - - - - -', 'G4 - - - - - - -', 'A4 - - - - - - -'])],
+      drums: ['k . h k s . h . k . h k s . h h'], dv: 0.5 },
+    // sunken halls: slow organ ballad, crying lead guitar
+    halls: { bpm: 84, chords: 'Cm Ab Eb Bb Cm Ab Fm G', pad: ['rorgan', 0.045], arp: ['harpsi', '0 . 2 . 4 . 2 . 0 . 2 . 4 . 3 .', 0.03], bass: ['R . . . . . . . R . . . . . F .', 0.2],
+      mel: ['lead', 0.065, J(['G4 - - - C5 - D5 -', 'Eb5 - - - D5 - C5 -', 'Bb4 - - - G4 - Eb5 -', 'D5 - - - - - - -', 'G5 - - - F5 - Eb5 -', 'C5 - - - Eb5 - F5 -', 'Ab5 - G5 - F5 - Eb5 -', 'D5 - - - B4 - - -'])],
+      drums: ['k . . . . . h . s . . . . . h .', 'k . . . . . h . s . . . k . h .'], dv: 0.45 },
+    // castle: full gallop in G minor, organ lead
+    castle: { bpm: 168, chords: 'Gm Gm Eb F Gm Eb Cm D', bass: ['R . R R R . R R R . R R R . O O', 0.17], gtr: ['x . x x x . x x x . x x x . x x', 0.12], pad: ['rorgan', 0.025],
+      mel: ['rorgan', 0.07, J(['G4 - Bb4 - D5 - G5 -', 'F5 - - Eb5 D5 - - -', 'Eb5 - D5 - C5 - Bb4 -', 'A4 - - - F4 - - -', 'G4 - Bb4 - D5 - G5 -', 'Bb5 - A5 - G5 - Eb5 -', 'C5 - D5 - Eb5 - G5 -', 'F#5 - - - D5 - A4 -'])],
+      mel2: ['lead', 0.04, J(['. . . . . . . .', 'D5 - - C5 Bb4 - - -', '. . . . . . . .', 'F4 - - - D4 - - -', '. . . . . . . .', 'G5 - F5 - Eb5 - C5 -', '. . . . . . . .', 'D5 - - - A4 - F#4 -'])],
+      drums: ['k . h k s . h k k . h k s . h h', 'k . h k s . h k k . h k s . t T'], dv: 0.55 },
+    // crypt: gothic B minor, organ chords, harpsichord, slow-burn lead
+    crypt: { bpm: 108, chords: 'Bm G Bm Fs Em C Bm Fs', pad: ['rorgan', 0.05], arp: ['harpsi', '0 2 1 2 3 2 1 2 0 2 1 2 4 2 1 2', 0.035], bass: ['R . . . R . . . R . . . R . . .', 0.2],
+      mel: ['lead', 0.06, J(['F#4 - - - B4 - - -', 'D5 - - - C#5 - B4 -', 'A#4 - - - F#4 - - -', 'C#5 - - - - - - -', 'E5 - - - D5 - B4 -', 'C5 - - - B4 - G4 -', 'F#4 - B4 - D5 - F#5 -', 'F5 - - - C#5 - - -'])],
+      drums: ['k . . . s . . . k . k . s . . .'], dv: 0.5 },
+    // bosses: everything at once
+    boss: { bpm: 176, chords: 'Em Em C D Em Em C B', bass: ['R R R R R R R R R R R R O O O O', 0.16], gtr: ['x x . x x . x x x x . x x . X -', 0.14], pad: ['rorgan', 0.03],
+      mel: ['lead', 0.075, J(['E5 - - - B4 - - -', 'E5 - F#5 - G5 - F#5 -', 'E5 - - - G5 - - -', 'F#5 - D5 - A4 - - -', 'B4 - E5 - G5 - B5 -', 'A5 - G5 - F#5 - E5 -', 'C5 - E5 - G5 - C6 -', 'B5 - - - D#5 - F#5 -'])],
+      drums: ['c+k h k h s h k h k h k h s h k h', 'k h k h s h k h k h k h s h s s'], dv: 0.6 },
+    // Emerald Ward (invincible)
+    star: { bpm: 184, chords: 'D C G A', bass: ['R R O R R R O R R R O R O R F R', 0.17], gtr: ['x . x x . x x . x . x x . x . .', 0.12], arp: ['harpsi', '0 1 2 3 4 3 2 1 0 1 2 3 4 3 2 1', 0.035],
+      mel: ['lead', 0.07, J(['A5 - F#5 - D5 - A5 -', 'G5 - E5 - C5 - G5 -', 'B5 - G5 - D6 - B5 -', 'A5 - C#6 - E6 - - -'])],
+      drums: ['k . h k s . h k k . h k s . h s'], dv: 0.55 },
     // jingles
-    clear: { bpm: 104, once: true, chords: 'Bb C D', pad: ['pad', 0.05], bass: ['R - - - - - - -', 0.2], arp: ['pluck', '0 1 2 3 4 . . .', 0.08],
-      mel: ['flute', 0.17, J(['D5 - F5 - Bb5 - A5 G5', 'E5 - G5 - C6 - Bb5 A5', 'A5 - - - - - - -'])], drums: ['. . . . . . . .', '. . . . . . . .', 'K . . . . . . .'], dv: 0.5 },
-    world: { bpm: 96, once: true, chords: 'Dm Bb C D', pad: ['choir', 0.05], bass: ['R - - - - - - -', 0.22], arp: ['str', '0 . 0 . 0 0 0 .', 0.08],
-      mel: ['horn', 0.13, J(['D5 - - A4 D5 - F5 -', 'F5 - - D5 F5 - Bb5 -', 'A5 - G5 - E5 - C5 -', 'D5 - - - - - - -'])], drums: ['K . . K K . s .', 'K . . K K . s .', 'K . s . K . r .', 'G . . . . . . .'], dv: 0.6 },
-    die: { bpm: 72, once: true, chords: 'Dm A Dm', pad: ['pad', 0.04], bass: ['R - - - - - - -', 0.2],
-      mel: ['pluck', 0.18, J(['A4 F4 E4 D4 C#4 - - -', 'E4 - - - C#4 - - -', 'D4 - - - - - - -'])], drums: ['G . . . . . . .'], dv: 0.5 },
-    over: { bpm: 56, once: true, chords: 'Dm Bb A Dm', pad: ['choir', 0.05], bass: ['R - - - - - - -', 0.18],
-      mel: ['flute', 0.15, J(['D4 - A4 - G4 F4 G4 -', 'F4 - E4 - D4 - - -', 'C#4 - E4 - A4 - G4 -', 'D4 - - - - - - -'])], drums: ['. . . . . . . .', '. . . . . . . .', '. . . . . . . .', 'B . . . . . . .'], dv: 0.5 },
+    clear: { bpm: 140, once: true, chords: 'Bb C D', pad: ['rorgan', 0.05], bass: ['R . . . R . . . R . . . R . . .', 0.2],
+      mel: ['lead', 0.08, J(['D5 - F5 - Bb5 - A5 G5', 'E5 - G5 - C6 - Bb5 A5', 'A5 - - - - - - -'])], drums: ['k . h . s . h . k . h . s . h .', 'k . h . s . h . k . s s t t T T', 'c+k . . . . . . . . . . . . . . .'], dv: 0.5 },
+    world: { bpm: 112, once: true, chords: 'Dm Bb C D', pad: ['rorgan', 0.05], gtr: ['X - - - - - - - X - - - - - - -', 0.11], bass: ['R . . . . . . . R . . . . . . .', 0.2],
+      mel: ['lead', 0.08, J(['D5 - - A4 D5 - F5 -', 'F5 - - D5 F5 - Bb5 -', 'A5 - G5 - E5 - C5 -', 'D5 - - - - - - -'])], drums: ['c+k . . . s . . . k . k . s . . .', 'k . . . s . . . k . k . s . . .', 'k . . . s . . . k . s s t t T T', 'c+k . . . . . . . . . . . . . . .'], dv: 0.6 },
+    die: { bpm: 90, once: true, chords: 'Dm A Dm', pad: ['rorgan', 0.045], bass: ['R . . . . . . . . . . . . . . .', 0.2],
+      mel: ['harpsi', 0.1, J(['A4 F4 E4 D4 C#4 - - -', 'E4 - - - C#4 - - -', 'D4 - - - - - - -'])], drums: ['k . . . . . . . . . . . . . . .', '. . . . . . . . . . . . . . . .', 'T . . . . . . . . . . . . . . .'], dv: 0.5 },
+    over: { bpm: 70, once: true, chords: 'Dm Bb A Dm', pad: ['rorgan', 0.05], bass: ['R . . . . . . . . . . . . . . .', 0.2],
+      mel: ['lead', 0.06, J(['D4 - A4 - G4 F4 G4 -', 'F4 - E4 - D4 - - -', 'C#4 - E4 - A4 - G4 -', 'D4 - - - - - - -'])], drums: ['. . . . . . . . . . . . . . . .', '. . . . . . . . . . . . . . . .', '. . . . . . . . . . . . . . . .', 'k . . . . . . . . . . . . . . .'], dv: 0.5 },
   };
-  // old names (kept so older saves / calls still play something fitting)
+  // old names (kept so older calls still play something fitting)
   Object.assign(SONGS, { grass: SONGS.forest, cave: SONGS.grove, desert: SONGS.ruins, snow: SONGS.castle, sky: SONGS.forest });
 
-  function parseLine(str) { // tokens: note, '-' hold, '.' rest  → [{i, f, len}]
-    const toks = str.trim().split(/\s+/), ev = [];
+  function parseLine(str, res) { // tokens: note(+note), '-' hold, '.' rest  → events on the 16th grid
+    const toks = str.trim().split(/\s+/), ev = [], k = 16 / (res || 8);
     for (let i = 0; i < toks.length; i++) {
       const t = toks[i]; if (t === '.' || t === '-') continue;
       let len = 1; while (i + len < toks.length && toks[i + len] === '-') len++;
-      ev.push({ i, len, f: t.split('+').map(freq).filter(Boolean) });
+      ev.push({ i: i * k, len: len * k, f: t.split('+').map(freq).filter(Boolean) });
     }
-    return { n: toks.length, ev };
+    return { n: toks.length * k, ev };
   }
+  const pat = s => s ? s.trim().split(/\s+/) : null;
   function compile(s) {
     const chords = s.chords.split(' ').map(c => { const [b, tones] = CH[c].split('|'); return { root: freq(b), tones: tones.split(' ').map(freq) }; });
-    const bars = chords.length, steps = bars * 8;
-    return { s, chords, steps, sp: 60 / s.bpm / 2, mel: s.mel && parseLine(s.mel[2]), mel2: s.mel2 && parseLine(s.mel2[2]),
-      bass: s.bass && s.bass[0].split(' '), arp: s.arp && s.arp[1].split(' '), drums: (s.drums || []).map(d => d.split(' ')) };
+    return { s, chords, steps: chords.length * 16, sp: 60 / s.bpm / 4, mel: s.mel && parseLine(s.mel[2], s.mel[3]), mel2: s.mel2 && parseLine(s.mel2[2], s.mel2[3]),
+      bass: s.bass && pat(s.bass[0]), arp: s.arp && pat(s.arp[1]), gtr: s.gtr && pat(s.gtr[0]), drums: (s.drums || []).map(pat) };
   }
+  const holdLen = (p, pos) => { let len = 1; while (pos + len < 16 && p[pos + len] === '-') len++; return len; };
   function scheduleStep(c, st, t, out) {
-    const s = c.s, sp = c.sp, bar = Math.floor(st / 8) % c.chords.length, pos = st % 8, ch = c.chords[bar];
-    if (s.pad && pos === 0) for (const f of ch.tones.slice(1, 4)) INST[s.pad[0]](f, t, sp * 8 * 0.98, s.pad[1], out);
-    if (c.bass) { const tk = c.bass[pos]; if (tk && tk !== '.' && tk !== '-') { let len = 1; while (pos + len < 8 && c.bass[pos + len] === '-') len++; const f = tk === 'F' ? ch.root * 1.4983 : tk === 'O' ? ch.root * 2 : ch.root; INST.bass(f, t, sp * len, s.bass[1], out); } }
-    if (c.arp) { const tk = c.arp[pos]; if (tk && tk !== '.' && tk !== '-') { const f = ch.tones[+tk % ch.tones.length]; INST[s.arp[0]](f, t, sp, s.arp[2], out); } }
+    const s = c.s, sp = c.sp, bar = Math.floor(st / 16) % c.chords.length, pos = st % 16, ch = c.chords[bar];
+    if (s.pad && pos === 0) for (const f of ch.tones.slice(1, 4)) INST[s.pad[0]](f, t, sp * 16 * 0.97, s.pad[1], out);
+    if (c.bass) { const tk = c.bass[pos]; if (tk && tk !== '.' && tk !== '-') { const f = tk === 'F' ? ch.root * 1.4983 : tk === 'O' ? ch.root * 2 : ch.root; INST.ebass(f, t, sp * holdLen(c.bass, pos), s.bass[1], out); } }
+    if (c.gtr) { const tk = c.gtr[pos]; if (tk === 'x' || tk === 'X') INST.gtr(ch.root * 2, t, sp * holdLen(c.gtr, pos), s.gtr[1], out, tk === 'X'); }
+    if (c.arp) { const tk = c.arp[pos]; if (tk && tk !== '.' && tk !== '-') INST[s.arp[0]](ch.tones[+tk % ch.tones.length] * 2, t, sp * 2, s.arp[2], out); }
     for (const [m, def] of [[c.mel, s.mel], [c.mel2, s.mel2]]) if (m) for (const e of m.ev) if (e.i === st % m.n) for (const f of e.f) INST[def[0]](f, t, sp * e.len * 0.95, def[1], out);
     if (c.drums.length) { const d = c.drums[bar % c.drums.length], tk = d[pos]; if (tk && tk !== '.') for (const k of tk.split('+')) if (DRUM[k]) DRUM[k](t, s.dv || 0.5, out); }
   }
@@ -241,9 +279,9 @@ const AUDIO = (() => {
     jump: S(t => { whoosh(t, 500, 1500, 0.16, 0.22); }),
     jump2: S(t => { whoosh(t, 900, 2600, 0.2, 0.22); INST.pluck(880, t, 0.1, 0.05, sfxBus); }),
     coin: S(t => { INST.bell(1568, t, 0.3, 0.06, sfxBus); INST.bell(2093, t + 0.05, 0.3, 0.045, sfxBus); }),
-    stomp: S(t => { DRUM.f(t, 0.9, sfxBus); noise(t, 0.08, 0.2, 'lowpass', 900); }),
+    stomp: S(t => { DRUM.t(t, 0.9, sfxBus); noise(t, 0.08, 0.2, 'lowpass', 900); }),
     kick: S(t => { noise(t, 0.09, 0.32, 'bandpass', 1300, 1.2); DRUM.t(t, 0.7, sfxBus); }), // blade hits flesh / armour
-    break: S(t => { noise(t, 0.25, 0.4, 'bandpass', 900, 0.8); for (let i = 0; i < 3; i++) noise(t + 0.03 * i, 0.05, 0.25, 'highpass', 2500); DRUM.f(t, 0.6, sfxBus); }),
+    break: S(t => { noise(t, 0.25, 0.4, 'bandpass', 900, 0.8); for (let i = 0; i < 3; i++) noise(t + 0.03 * i, 0.05, 0.25, 'highpass', 2500); DRUM.t(t, 0.6, sfxBus); }),
     sprout: S(t => notes('pluck', [freq('D5'), freq('A5'), freq('D6')], 0.06, 0.3, 0.12, t)),
     power: S(t => { notes('pluck', ['D4', 'F4', 'A4', 'D5', 'F5', 'A5', 'D6'].map(freq), 0.045, 0.4, 0.11, t); INST.bell(freq('D6'), t + 0.3, 1, 0.05, sfxBus); }),
     feather: S(t => { whoosh(t, 400, 2400, 0.5, 0.25); notes('flute', ['A5', 'D6', 'E6'].map(freq), 0.08, 0.2, 0.08, t); }),
@@ -254,15 +292,15 @@ const AUDIO = (() => {
     oneup: S(t => notes('pluck', ['A4', 'D5', 'F5', 'A5', 'D6', 'F6'].map(freq), 0.07, 0.4, 0.11, t)),
     rune: S(t => { notes('bell', ['A5', 'D6', 'E6', 'A6'].map(freq), 0.07, 0.6, 0.05, t); }),
     bump: S(t => { DRUM.t(t, 0.5, sfxBus); }),
-    thud: S(t => { DRUM.K(t, 0.9, sfxBus); }),
-    bosshit: S(t => { DRUM.K(t, 0.8, sfxBus); noise(t, 0.15, 0.35, 'bandpass', 1500, 1); INST.bell(freq('E4'), t, 0.4, 0.04, sfxBus); }),
+    thud: S(t => { DRUM.T(t, 0.9, sfxBus); }),
+    bosshit: S(t => { DRUM.T(t, 0.8, sfxBus); noise(t, 0.15, 0.35, 'bandpass', 1500, 1); INST.bell(freq('E4'), t, 0.4, 0.04, sfxBus); }),
     check: S(t => { notes('bell', ['D5', 'A5'].map(freq), 0.12, 0.8, 0.07, t); notes('pluck', ['D4', 'F4', 'A4', 'D5'].map(freq), 0.06, 0.5, 0.08, t); }),
     select: S(t => INST.pluck(freq('A5'), t, 0.15, 0.1, sfxBus)),
     back: S(t => INST.pluck(freq('D5'), t, 0.15, 0.09, sfxBus)),
     buy: S(t => { INST.bell(1568, t, 0.3, 0.05, sfxBus); INST.bell(2093, t + 0.06, 0.3, 0.045, sfxBus); INST.bell(2637, t + 0.12, 0.4, 0.04, sfxBus); }),
     error: S(t => INST.pluck(freq('D3'), t, 0.1, 0.14, sfxBus)),
     shell: S(t => { noise(t, 0.12, 0.3, 'bandpass', 2600, 3); INST.bell(freq('E6'), t, 0.2, 0.04, sfxBus); }), // shield clang
-    pipe: S(t => { whoosh(t, 300, 900, 0.4, 0.2); DRUM.f(t + 0.1, 0.5, sfxBus); }),
+    pipe: S(t => { whoosh(t, 300, 900, 0.4, 0.2); DRUM.t(t + 0.1, 0.5, sfxBus); }),
     card: S(t => notes('bell', ['D6', 'F6', 'A6'].map(freq), 0.06, 0.5, 0.04, t)),
     spit: S(t => { whoosh(t, 1800, 400, 0.25, 0.18); const g = perc(t, 0.06, 0.25, sfxBus); osc('sawtooth', 160, t, t + 0.25, filt('lowpass', 600, 1, g)); }),
     roar: S(t => { const g = env(t, 0.06, 0.16, 0.3, 0.7, 0.25, t + 0.45, sfxBus), lp = filt('lowpass', 520, 2, g); const o = osc('sawtooth', 95, t, t + 0.9, lp, -12), o2 = osc('sawtooth', 97, t, t + 0.9, lp, 14); o.frequency.exponentialRampToValueAtTime(62, t + 0.8); o2.frequency.exponentialRampToValueAtTime(60, t + 0.8); noise(t, 0.6, 0.22, 'lowpass', 400); }),
