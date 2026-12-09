@@ -15,7 +15,7 @@ const WORLD_STYLE = {
 const SPR = (() => {
   const imgs = {}; let ready = false;
   function load(done) {
-    const list = ['sprites.png', 'bg_forest.jpg', 'bg_ruins.jpg', 'bg_castle.jpg', 'scene_forest.jpg', 'scene_ruins.jpg', 'hero.jpg', 'portrait.jpg'];
+    const list = ['sprites.png', 'bosses.png', 'bg_forest.jpg', 'bg_ruins.jpg', 'bg_castle.jpg', 'scene_forest.jpg', 'scene_ruins.jpg', 'hero.jpg', 'portrait.jpg'];
     let n = list.length;
     list.forEach((f) => { const im = new Image(); im.onload = im.onerror = () => { if (--n === 0) { ready = true; done && done(); } }; im.src = 'assets/' + f; imgs[f.split('.')[0]] = im; });
   }
