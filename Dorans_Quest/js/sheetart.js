@@ -4,6 +4,8 @@
 const DK = 28 / 89; // world units per sheet pixel (Doran's idle frame = 28 units tall)
 
 const WORLD_STYLE = {
+  glacier: { bg: 'bg_glacier', tint: null, top: ['f_top', 'f_top2'], fill: 'f_fill', fillY: 0, plat: 'f_plat', semi: 'f_plat', spike: 'metalspikes', block: 'crate', blockAlt: 'barrel', mover: 'f_plat', faller: 'f_plat', hazard: ['#3fb6e8', '#d6f6ff', '#1f6fa8'], amb: 'snow', music: 'glacier', dark: 0, foeTint: 'rgba(150,215,255,0.35)' },
+  glacierdeep: { bg: 'bg_glacier', tint: 'rgba(6,14,34,0.55)', top: ['f_top2'], fill: 'f_fill', fillY: 0, plat: 'f_plat', semi: 'f_plat', spike: 'metalspikes', block: 'crate', blockAlt: 'barrel', mover: 'f_plat', faller: 'f_plat', hazard: ['#3fb6e8', '#d6f6ff', '#1f6fa8'], amb: 'snow', music: 'glacier', dark: 1, ceil: true, foeTint: 'rgba(150,215,255,0.35)' },
   forest:  { bg: 'bg_forest', tint: null, top: ['t_grass', 't_grass2'], fill: 'r_dirt', fillY: 0.5, plat: 't_stone', semi: 'beam', spike: 'woodspikes', block: 'crate', blockAlt: 'barrel', mover: 'p_islandsm', faller: 'p_hang', hazard: ['#3f9fe0', '#9fdcff', '#2a6fb4'], amb: 'pollen', rays: true, music: 'forest', dark: 0 },
   grove:   { bg: 'bg_forest', tint: 'rgba(8,14,30,0.55)', top: ['r_mossstone'], fill: 'r_brick', fillY: 0, plat: 't_mossstone', semi: 'beam', spike: 'metalspikes', block: 'crate', blockAlt: 'barrel', mover: 'p_stonefloat', faller: 'p_hang', hazard: ['#4c8a3a', '#9be06a', '#2f5a24'], amb: 'fireflies', music: 'grove', dark: 1, ceil: true },
   ruins:   { bg: 'bg_ruins', tint: null, top: ['r_mossstone', 'r_vinestone'], fill: 'r_brick', fillY: 0, plat: 't_carved', semi: 'beam', spike: 'spikes2', block: 'crate2', blockAlt: 'barrel2', mover: 'plat2', faller: 'p_hang', hazard: ['#3f88c8', '#a8d8ff', '#24578f'], amb: 'dust', music: 'ruins', dark: 0 },
@@ -15,10 +17,11 @@ const WORLD_STYLE = {
 const SPR = (() => {
   const imgs = {}; let ready = false;
   function load(done) {
-    const list = ['sprites.png', 'bosses.png', 'bg_forest.jpg', 'bg_ruins.jpg', 'bg_castle.jpg', 'scene_forest.jpg', 'scene_ruins.jpg', 'hero.jpg', 'portrait.jpg'];
+    const list = ['sprites.png', 'sprites2.png', 'bosses.png', 'bg_forest.jpg', 'bg_ruins.jpg', 'bg_castle.jpg', 'bg_glacier.jpg', 'scene_glacier.jpg', 'scene_forest.jpg', 'scene_ruins.jpg', 'hero.jpg', 'portrait.jpg'];
     let n = list.length;
     list.forEach((f) => { const im = new Image(); im.onload = im.onerror = () => { if (--n === 0) { ready = true; done && done(); } }; im.src = 'assets/' + f; imgs[f.split('.')[0]] = im; });
   }
+  const sheetOf = f => f[5] === 1 ? imgs.sprites2 : imgs.sprites; // atlas 2 (new bosses / worlds) lives in sprites2.png
   const fr = (key, i) => { const a = ATLAS[key]; if (!a) return null; return a[Math.min(a.length - 1, Math.max(0, i | 0))]; };
   /* draw a frame with its feet at (x, y); scale = world units per sheet pixel; face = 1 (as drawn) or -1 (mirrored) */
   function draw(ctx, key, i, x, y, scale, face, alpha) {
@@ -27,7 +30,7 @@ const SPR = (() => {
     ctx.save();
     if (alpha != null) ctx.globalAlpha *= alpha;
     ctx.translate(x, y); if (face < 0) ctx.scale(-1, 1);
-    ctx.drawImage(imgs.sprites, sx, sy, w, h, -foot * s, -h * s, w * s, h * s);
+    ctx.drawImage(sheetOf(f), sx, sy, w, h, -foot * s, -h * s, w * s, h * s);
     ctx.restore();
   }
   /* draw frame into a box (world units) */
@@ -35,7 +38,7 @@ const SPR = (() => {
     const f = fr(key, i); if (!f) return;
     let [sx, sy, fw, fh] = f;
     if (sub) { sx += fw * sub[0]; sy += fh * sub[1]; fw *= sub[2]; fh *= sub[3]; }
-    ctx.drawImage(imgs.sprites, sx, sy, fw, fh, x, y, w, h);
+    ctx.drawImage(sheetOf(f), sx, sy, fw, fh, x, y, w, h);
   }
   /* draw a frame recoloured to `col` (cached per colour) into a box */
   const tintCache = {};
@@ -44,18 +47,25 @@ const SPR = (() => {
     if (!c) {
       const f = fr(key, 0); if (!f) return;
       c = document.createElement('canvas'); c.width = f[2]; c.height = f[3]; const g = c.getContext('2d');
-      g.drawImage(imgs.sprites, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
+      g.drawImage(sheetOf(f), f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]);
       g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.72; g.fillStyle = col; g.fillRect(0, 0, f[2], f[3]);
       tintCache[k] = c;
     }
     ctx.drawImage(c, x, y, w, h);
+  }
+  /* draw a frame washed with a colour (e.g. icy enemies in the glacier); cached per frame+colour */
+  const washCache = {};
+  function drawTint(ctx, key, i, x, y, scale, face, col, alpha) {
+    const f = fr(key, i); if (!f) return; const id = key + '|' + (i | 0) + '|' + col; let c = washCache[id];
+    if (!c) { c = document.createElement('canvas'); c.width = f[2]; c.height = f[3]; const g = c.getContext('2d'); g.drawImage(sheetOf(f), f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); g.globalCompositeOperation = 'source-atop'; g.fillStyle = col; g.fillRect(0, 0, f[2], f[3]); washCache[id] = c; }
+    const s = scale || DK; ctx.save(); if (alpha != null) ctx.globalAlpha *= alpha; ctx.translate(x, y); if (face < 0) ctx.scale(-1, 1); ctx.drawImage(c, -f[4] * s, -f[3] * s, f[2] * s, f[3] * s); ctx.restore();
   }
   const size = (key, i) => { const f = fr(key, i); return f ? [f[2], f[3]] : [0, 0]; };
   function icon(key, i, px, sub) {
     const c = document.createElement('canvas'); c.width = c.height = px; const x = c.getContext('2d');
     const [w, h] = size(key, i); const s = Math.min(px / w, px / h) * 0.92;
     x.imageSmoothingQuality = 'high';
-    const f = fr(key, i); x.drawImage(imgs.sprites, f[0], f[1], w, h, (px - w * s) / 2, (px - h * s) / 2, w * s, h * s);
+    const f = fr(key, i); x.drawImage(sheetOf(f), f[0], f[1], w, h, (px - w * s) / 2, (px - h * s) / 2, w * s, h * s);
     return c.toDataURL();
   }
 
@@ -131,5 +141,5 @@ const SPR = (() => {
       ctx.restore();
     }
   }
-  return { load, get ready() { return ready; }, imgs, fr, draw, box, tinted, size, icon, terrain, block, background, BLOCK_KEY };
+  return { load, get ready() { return ready; }, imgs, fr, draw, drawTint, box, tinted, size, icon, terrain, block, background, BLOCK_KEY };
 })();

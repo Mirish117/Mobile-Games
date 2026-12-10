@@ -197,6 +197,10 @@ const AUDIO = (() => {
     crypt: { bpm: 108, chords: 'Bm G Bm Fs Em C Bm Fs', pad: ['rorgan', 0.05], arp: ['harpsi', '0 2 1 2 3 2 1 2 0 2 1 2 4 2 1 2', 0.035], bass: ['R . . . R . . . R . . . R . . .', 0.2],
       mel: ['lead', 0.06, J(['F#4 - - - B4 - - -', 'D5 - - - C#5 - B4 -', 'A#4 - - - F#4 - - -', 'C#5 - - - - - - -', 'E5 - - - D5 - B4 -', 'C5 - - - B4 - G4 -', 'F#4 - B4 - D5 - F#5 -', 'F5 - - - C#5 - - -'])],
       drums: ['k . . . s . . . k . k . s . . .'], dv: 0.5 },
+    // World 4, the Frozen Glacier: icy harpsichord over chugging guitars, E minor
+    glacier: { bpm: 132, chords: 'Em C Am B Em C D B', pad: ['rorgan', 0.03], arp: ['harpsi', '0 2 4 2 3 2 4 2 0 2 4 2 3 4 3 2', 0.045], bass: ['R . . R . . R . R . . R . R O .', 0.18], gtr: ['x . . x . . x . x . . x . . . .', 0.09],
+      mel: ['lead', 0.065, J(['B4 - - E5 - - F#5 G5', 'E5 - - - C5 - - -', 'A4 - - C5 - - E5 D5', 'D#5 - - - B4 - - -', 'E5 - G5 - B5 - A5 G5', 'E5 - - - G5 - C6 -', 'B5 - A5 - G5 - F#5 -', 'F#5 - - - D#5 - - -'])],
+      drums: ['k . h . s . h k . k h . s . h .', 'k . h . s . h k . k h . s . t T'], dv: 0.5 },
     // bosses: everything at once
     boss: { bpm: 176, chords: 'Em Em C D Em Em C B', bass: ['R R R R R R R R R R R R O O O O', 0.16], gtr: ['x x . x x . x x x x . x x . X -', 0.14], pad: ['rorgan', 0.03],
       mel: ['lead', 0.075, J(['E5 - - - B4 - - -', 'E5 - F#5 - G5 - F#5 -', 'E5 - - - G5 - - -', 'F#5 - D5 - A4 - - -', 'B4 - E5 - G5 - B5 -', 'A5 - G5 - F#5 - E5 -', 'C5 - E5 - G5 - C6 -', 'B5 - - - D#5 - F#5 -'])],

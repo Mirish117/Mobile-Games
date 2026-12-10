@@ -1,0 +1,82 @@
+"""Second sprite atlas: the 7 new bosses (from bosses2.png) + world art cut from the arena paintings.
+Writes assets/sprites2.png and js/atlas2.js (ATLAS2: same [x,y,w,h,footX] format, drawn from sprites2.png).
+Run from Dorans_Quest/:  python3 tools/build_atlas2.py
+"""
+import sys, json; sys.path.insert(0, 'tools')
+from cut import frames, sheet
+import numpy as np
+from PIL import Image
+from scipy import ndimage
+
+# cut-out sprites: key -> list of boxes (sheet, x0, y0, x1, y1, thr, mode)   mode: 'body' keeps the largest blob, 'fx' keeps everything
+B = 'bosses2'
+CUT = {
+    # Frost Colossus: 3 stomping poses, attack pose, ice-spike eruption
+    'frost':     [(B, 30, 408, 108, 476, 24, 'body'), (B, 118, 408, 213, 476, 24, 'body'), (B, 218, 408, 316, 476, 24, 'body'), (B, 322, 408, 378, 476, 24, 'body')],
+    'icespike':  [(B, 374, 404, 444, 476, 22, 'fx')],
+    # Ember Tyrant: 2 stances, sword swing (with flame arc), crouched slash; fire wave
+    'ember':     [(B, 472, 408, 570, 476, 24, 'body'), (B, 573, 408, 662, 476, 24, 'body'), (B, 664, 404, 772, 476, 24, 'fx')],
+    'firewave':  [(B, 803, 404, 884, 476, 22, 'fx')],
+    # Venom Matriarch: 2 crawl poses, acid spit, web-crouch; acid splash
+    'venom':     [(B, 905, 412, 1007, 476, 24, 'body'), (B, 1008, 412, 1104, 476, 24, 'body'), (B, 1106, 408, 1220, 476, 24, 'fx'), (B, 1226, 412, 1290, 476, 24, 'body')],
+    'acid':      [(B, 1272, 430, 1314, 476, 22, 'body')],
+    # Storm Herald: 3 flight poses; lightning strike
+    'storm':     [(B, 1340, 410, 1438, 476, 24, 'body'), (B, 1445, 410, 1543, 476, 24, 'body'), (B, 1560, 410, 1664, 476, 24, 'body')],
+    'bolt':      [(B, 1670, 404, 1764, 476, 22, 'fx')],
+    # Hollow Night King: 3 poses, staff blast; necrotic burst
+    'nightking': [(B, 20, 764, 102, 842, 24, 'body'), (B, 116, 764, 222, 842, 24, 'body'), (B, 226, 764, 334, 842, 24, 'body'), (B, 336, 764, 468, 842, 24, 'fx')],
+    'necroburst': [(B, 474, 764, 584, 842, 22, 'fx')],
+    # Tide Leviathan: 3 rising poses, water-beam breath; tidal splash
+    'leviathan': [(B, 609, 764, 722, 844, 24, 'body'), (B, 722, 764, 818, 844, 24, 'body'), (B, 820, 764, 926, 844, 24, 'body'), (B, 926, 764, 1040, 844, 24, 'fx')],
+    'tidesplash': [(B, 1038, 760, 1173, 844, 22, 'fx')],
+    # Iron Behemoth: 2 stances, punch, slam; forge explosion
+    'iron':      [(B, 1200, 764, 1302, 842, 24, 'body'), (B, 1308, 764, 1412, 842, 24, 'body'), (B, 1418, 764, 1540, 842, 24, 'fx'), (B, 1546, 764, 1656, 842, 24, 'fx')],
+    'forgeboom': [(B, 1652, 760, 1764, 842, 22, 'fx')],
+    # frost world props (from the frost arena painting)
+    'icecrystal': [('arena_frost', 0, 455, 100, 548, 30, 'body')],
+    'snowbanner': [('arena_frost', 300, 48, 356, 150, 30, 'body')],
+    'icelantern': [('arena_frost', 228, 80, 282, 145, 30, 'body')],
+    'icewheel':  [('arena_frost', 632, 622, 724, 712, 30, 'body')],
+}
+# opaque texture crops (terrain tops / fills, background strips): key -> (sheet, x0, y0, x1, y1)
+TEX = {
+    'f_top':  ('arena_frost', 1622, 616, 1702, 676),
+    'f_top2': ('arena_frost', 318, 660, 398, 722),
+    'f_fill': ('arena_frost', 8, 640, 88, 716),
+    'f_plat': ('arena_frost', 830, 738, 966, 790),
+}
+
+items = []
+for k, boxes in CUT.items():
+    for i, (sh, x0, y0, x1, y1, thr, mode) in enumerate(boxes):
+        fr = frames(sh, x0, y0, x1, y1, 1, thr)[0]
+        arr = np.array(fr['img'])
+        if mode == 'body':  # drop neighbouring fragments
+            al = arr[:, :, 3] > 40
+            lab, nl = ndimage.label(ndimage.binary_dilation(al, iterations=2))
+            if nl > 1:
+                sizes = ndimage.sum(al, lab, range(1, nl + 1)); keep = lab == (1 + int(np.argmax(sizes)))
+                arr[:, :, 3] = np.where(keep, arr[:, :, 3], 0)
+        ys, xs = np.where(arr[:, :, 3] > 10); arr = arr[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+        im = Image.fromarray(arr, 'RGBA')
+        a = arr[:, :, 3] > 128; low = a[int(im.height * 0.7):, :]; lx = np.where(low.any(axis=0))[0]
+        ax = float((lx.min() + lx.max()) / 2) if len(lx) else im.width / 2
+        items.append((k, i, im, ax))
+for k, (sh, x0, y0, x1, y1) in TEX.items():
+    im = Image.open(f'tools/concept_sheets/{sh}.png').convert('RGBA').crop((x0, y0, x1, y1))
+    items.append((k, 0, im, im.width / 2))
+
+W = 1024; x = y = rowh = 0; place = []
+items.sort(key=lambda t: -t[2].height)
+for k, i, im, ax in items:
+    w, h = im.width + 2, im.height + 2
+    if x + w > W: x = 0; y += rowh; rowh = 0
+    place.append((k, i, im, ax, x + 1, y + 1)); x += w; rowh = max(rowh, h)
+H = y + rowh
+atlas = Image.new('RGBA', (W, H), (0, 0, 0, 0)); meta = {}
+for k, i, im, ax, px, py in place:
+    atlas.alpha_composite(im, (px, py)); meta.setdefault(k, [None] * len(CUT.get(k, [0])))
+    meta[k][i] = [px, py, im.width, im.height, round(ax, 1), 1]  # last field: image 1 = sprites2.png
+atlas.save('assets/sprites2.png', optimize=True)
+open('js/atlas2.js', 'w').write('/* generated by tools/build_atlas2.py: [x, y, w, h, footX, sheet] per frame (sheet 1 = sprites2.png) */\nconst ATLAS2 = ' + json.dumps(meta, separators=(',', ':')) + ';\nObject.assign(ATLAS, ATLAS2);\n')
+print('atlas2', W, H, len(items))
