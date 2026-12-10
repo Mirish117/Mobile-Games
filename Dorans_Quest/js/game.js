@@ -9,7 +9,8 @@ const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h 
 const WALK_SP = 1.3, RUN_SP = 2.1; // Doran's walk and sprint speeds
 
 /* enemy roster: which foe each level letter becomes in worlds 1-3 */
-const FOE_SET = { e: ['goblin', 'skeleton', 'skeleton'], q: ['bandit', 'knight', 'knight'], k: ['boar', 'orc', 'golem'], b: ['wraith', 'wraith', 'wraith'], h: ['wolf', 'wolf', 'spider'], t: ['archer', 'cultist', 'cultist'] };
+// one entry per world (1-10); worlds 4+ reuse the bestiary, recoloured by the world's foeTint
+const FOE_SET = { e: ['goblin', 'skeleton', 'skeleton', 'skeleton'], q: ['bandit', 'knight', 'knight', 'knight'], k: ['boar', 'orc', 'golem', 'golem'], b: ['wraith', 'wraith', 'wraith', 'wraith'], h: ['wolf', 'wolf', 'spider', 'wolf'], t: ['archer', 'cultist', 'cultist', 'archer'] };
 const FOES = {
   goblin: { hp: 2, w: 12, h: 18, sp: 0.55, ai: 'melee', sc: 1.0, coins: 1 },
   skeleton: { hp: 2, w: 12, h: 22, sp: 0.5, ai: 'melee', sc: 1.15, coins: 1 },
@@ -41,15 +42,17 @@ const DECO = {
   halls: { small: ['rocks', 'pots', 'sack'], big: ['pillar', 'rubble', 'brazier'] },
   castle: { small: ['rocks', 'pots', 'grass'], big: ['brazier', 'banner2', 'rubble'] },
   crypt: { small: ['rocks', 'pots'], big: ['brazier', 'pillar'] },
+  glacier: { small: ['rocks', 'rocks', 'icecrystal'], big: ['icecrystal', 'icelantern', 'snowbanner'] },
+  glacierdeep: { small: ['rocks', 'icecrystal'], big: ['icecrystal', 'icelantern'] },
 };
-const PROP_H = { bush: 12, pinkbush: 15, fern: 13, blueflower: 10, daisy: 9, mushroom2: 10, mushroom: 14, lavender: 11, grass: 8, redflowers: 9, rocks: 7, mossrock: 20, stump: 13, pillar: 34, rubble: 18, pots: 9, sack: 10, brazier: 26, banner2: 32, lamp: 46, lamp2: 44, sign: 30, tent: 40, arch: 52, cart: 18, barrel2: 14, crate2: 14 };
+const PROP_H = { icecrystal: 18, icelantern: 22, snowbanner: 30, bush: 12, pinkbush: 15, fern: 13, blueflower: 10, daisy: 9, mushroom2: 10, mushroom: 14, lavender: 11, grass: 8, redflowers: 9, rocks: 7, mossrock: 20, stump: 13, pillar: 34, rubble: 18, pots: 9, sack: 10, brazier: 26, banner2: 32, lamp: 46, lamp2: 44, sign: 30, tent: 40, arch: 52, cart: 18, barrel2: 14, crate2: 14 };
 const DECO_MAP = { house: 'tent', palm: 'pillar', tree: 'mossrock' };
 
 class Run {
   constructor(id, save, hooks) {
     this.id = id; this.def = LEVELS[id]; this.save = save; this.hooks = hooks || {};
     this.blade = save.blade && save.blades && save.blades[save.blade] && BLADE_FX[save.blade] ? save.blade : 'steel';
-    this.style = this.def.style; this.st = WORLD_STYLE[this.style]; this.wi = +id[0] - 1;
+    this.style = this.def.style; this.st = WORLD_STYLE[this.style]; this.wi = parseInt(id, 10) - 1;
     const b = new LB(this.def.w); this.def.build(b);
     this.w = this.def.w; this.spawns = []; this.goalX = null; this.start = { x: 3, y: 12 };
     let ri = 0;
@@ -119,7 +122,7 @@ class Run {
       case 'K': E.push({ t: 'check', x: X + 2, y: Y - 16, w: 12, h: 32, on: !!(this.checkpoint && this.checkpoint.x === s.x), tx: s.x, ty: s.y, act: true }); break;
       case 'R': E.push({ t: 'rune', x: X + 1, y: Y + 1, w: 14, h: 14, i: s.i, ghost: this.prev[s.i], act: true }); break;
       case 'Z': {
-        const B = BOSSES[this.def.boss], sz = [[30, 44], [56, 30], [22, 40]][this.def.boss];
+        const B = BOSSES[this.def.boss], D2 = BOSS2.DEF[this.def.boss], sz = D2 ? [D2.w, D2.h] : [[30, 44], [56, 30], [22, 40]][this.def.boss];
         const bo = { t: 'boss', kind: this.def.boss, x: X, y: 13 * TS - sz[1], w: sz[0], h: sz[1], hp: B.hp, max: B.hp, vx: 0, vy: 0, st: 'idle', tm: 80, inv: 0, face: -1, onGround: true, act: true, ph: 0, summon: 300 };
         E.push(bo); this.boss = bo; break;
       }
@@ -219,6 +222,7 @@ class Run {
         case 'pfire': this.updSlash(e); break;
         case 'efire': e.x += e.vx; e.y += e.vy; if (e.g) e.vy += e.g; if (--e.life <= 0 || isSolid(this.tile(Math.floor((e.x + 4) / TS), Math.floor((e.y + 4) / TS)))) { e.dead = true; this.puff(e.x + 4, e.y + 4, 2); } break;
         case 'wave': e.x += e.vx; if (--e.life <= 0) e.dead = true; break;
+        case 'fx': BOSS2.updFx(this, e); break;
         case 'boss': this.updBoss(e); break;
       }
       if (e.t === 'foe' && (e.y > ROWS * TS + 32 || e.x < this.cam - 420)) e.dead = true;
@@ -363,6 +367,7 @@ class Run {
       b.intro = 140; b.anim = 'taunt'; b.animT = 70;
       if (b.kind === 1) { b.introY0 = b.y; b.y = -70; b.st = 'swoop'; }
       if (b.kind === 2) { b.introA = 0; }
+      if (b.kind >= 3) { b.anim = null; b.animT = 0; b.onGround = false; }
     }
     if (this.hooks.banner) this.hooks.banner(BOSSES[this.def.boss].name, L.epithet);
   }
@@ -577,12 +582,14 @@ class Run {
       if (k === 0) { this.gravity(e, 0.35, 7); this.moveY(e, true); if (t === 34) { this.shake = 10; AUDIO.sfx('thud'); this.dust(e.x + e.w / 2, e.y + e.h, 10); } }
       if (k === 1) { e.y += (4.5 * TS - e.y) * 0.06; if (t === 50) { e.st = 'hover'; e.anim = 'taunt'; e.animT = 70; AUDIO.sfx('roar'); this.shake = 8; } }
       if (k === 2) { e.introA = Math.min(1, t / 60); e.y = 13 * TS - e.h - 18 + (1 - e.introA) * 26; if (t % 3 === 0) this.parts.push({ k: 'spk', x: e.x + Math.random() * e.w, y: e.y + e.h, vx: 0, vy: -1.2, life: 26, col: '#a35bff' }); if (t === 60) { e.anim = 'laugh'; e.animT = 60; } }
+      if (k >= 3) BOSS2.intro(this, e, t);
       if (t === 40) this.say(e, L.intro);
       if (e.intro === 0) { e.introA = null; e.st = 'idle'; e.tm = 40; }
       return;
     }
     if (e.dying) {
       e.dying++;
+      if (e.kind >= 3) BOSS2.dying(this, e);
       if (e.kind === 1) { e.y = Math.min(13 * TS - e.h, e.y + 2.2); if (e.dying === 40) { this.shake = 12; AUDIO.sfx('thud'); this.dust(e.x + e.w / 2, e.y + e.h, 14); } }
       if (e.kind === 0 && e.dying === 92) { this.shake = 10; AUDIO.sfx('thud'); this.dust(e.x + e.w / 2 + e.face * 20, e.y + e.h, 14); }
       if (e.kind === 2) { for (let i = 0; i < 2; i++) this.parts.push({ k: 'spk', x: e.x + Math.random() * e.w, y: e.y + Math.random() * e.h, vx: (Math.random() - 0.5) * 0.6, vy: -0.6 - Math.random() * 1.4, life: 30, col: Math.random() < 0.5 ? '#c86bff' : '#6a2fb0' }); }
@@ -598,6 +605,7 @@ class Run {
     const dir = p.x + p.w / 2 < e.x + e.w / 2 ? -1 : 1, rage = 1 - e.hp / e.max;
     e.ph++;
     const ax = this.arena * TS, aw = (this.w - this.arena) * TS, floorY = 13 * TS - e.h;
+    if (e.kind >= 3) { BOSS2.act(this, e, dir, rage); if (e.y > ROWS * TS) { e.y = 4 * TS; e.vy = 0; } return; }
     if (e.kind === 0) { // Warlord: stalks, charges, leaps and slams
       this.gravity(e, 0.35, 7);
       if (e.onGround) {
@@ -675,7 +683,7 @@ class Run {
   hitBoss(e, dmg) {
     if (e.inv > 0 || e.dying || e.intro > 0) return false;
     const before = e.hp / e.max;
-    e.hp -= dmg; e.inv = 26; e.hurtT = 14; AUDIO.sfx('bosshit'); this.shake = 6;
+    e.hp -= dmg; e.inv = 26; e.hurtT = 14; AUDIO.sfx('bosshit'); this.shake = 6; if (e.kind >= 3) BOSS2.onHit(this, e);
     const L = BOSSANIM.LINES[e.kind], now = e.hp / e.max;
     if (e.hp > 0 && before > 0.35 && now <= 0.35) { this.say(e, L.rage); e.anim = 'taunt'; e.animT = 60; this.shake = 12; AUDIO.sfx('roar'); }
     else if (e.hp > 0 && before > 0.6 && now <= 0.6) this.say(e, L.half);
@@ -714,6 +722,7 @@ class Run {
           { const hp0 = p.hp; this.hurt(e.x + e.w / 2); if (p.hp < hp0) { const away = Math.sign(e.x - p.x) || e.face; e.face = away; e.vx = away * Math.abs(e.vx || 0.5); e.turnT = 90; e.cd = 90; if (e.st === 'attack' || e.st === 'charge') e.st = 'walk'; } }
           break;
         case 'wave': this.hurt(e.x + 5); break;
+        case 'fx': if (e.hotNow && !e.harmless && p.dash <= 0) this.hurt(e.x + e.w / 2); break;
         case 'efire': if (p.star > 0 || p.dash > 0) { e.dead = true; break; } this.hurt(e.x + 4); e.dead = true; break;
         case 'crush':
           if (p.onGround && p.y + p.h <= e.y + 1) break;
@@ -731,7 +740,7 @@ class Run {
           if (e.dying) break;
           if (p.star > 0) { this.hitBoss(e, 1); break; }
           if (p.dash > 0) break;
-          { const hp0 = p.hp; this.hurt(e.x + e.w / 2); if (p.hp < hp0 && e.kind === 0) { e.st = 'retreat'; e.tm = 70; e.face = Math.sign(e.x - p.x) || 1; e.anim = 'laugh'; e.animT = 50; } }
+          { const hp0 = p.hp; this.hurt(e.x + e.w / 2); if (p.hp < hp0 && e.kind === 0) { e.st = 'retreat'; e.tm = 70; e.face = Math.sign(e.x - p.x) || 1; e.anim = 'laugh'; e.animT = 50; } if (p.hp < hp0 && e.kind >= 3 && e.onGround) { e.st = 'rest'; e.tm = 45; e.vx = 0; } }
           break;
       }
     }
@@ -897,6 +906,7 @@ class Run {
     }
     this.drawPlayer(ctx);
     for (const e of this.ents) if (e.t === 'pfire' || e.t === 'efire') this.drawShot(ctx, e);
+    for (const e of this.ents) if (e.t === 'fx') BOSS2.drawFx(this, ctx, e);
     for (const d of this.deco) if (d.layer === 2 && d.x > L && d.x < R) prop(d);
     this.drawParts(ctx);
     ctx.restore();
@@ -937,10 +947,12 @@ class Run {
     if (D.ai === 'flyer') ART.glow(ctx, e.x + e.w / 2, e.y + e.h / 2, 18, '#5fd8ff', 0.25);
     if (e.kind === 'cultist' && e.st === 'attack') ART.glow(ctx, e.x + e.w / 2 + e.face * 6, e.y + 4, 14, '#c86bff', 0.6);
     SPR.draw(ctx, e.kind, i, e.x + e.w / 2, e.y + e.h + 1 + bob, DK * D.sc, face, alpha);
+    if (this.st.foeTint) SPR.drawTint(ctx, e.kind, i, e.x + e.w / 2, e.y + e.h + 1 + bob, DK * D.sc, face, this.st.foeTint, alpha);
     if (e.frozen > 0) { ctx.save(); ctx.globalAlpha = Math.min(1, e.frozen / 20) * 0.5; ctx.fillStyle = '#bff0ff'; ART.rr(ctx, e.x - 2, e.y - 2, e.w + 4, e.h + 3, 3); ctx.fill(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 0.8; ctx.stroke(); ctx.restore(); }
     if (e.burn > 0) ART.glow(ctx, e.x + e.w / 2, e.y + e.h / 2, e.w, '#ff6a1a', 0.35 + 0.15 * Math.sin(f * 0.5));
   }
   drawBoss(ctx, e) {
+    if (e.kind >= 3 && BOSS2.draw(this, ctx, e)) return;
     const f = this.frame, key = ['warlord', 'wyvern', 'necro'][e.kind], scale = [0.3, 0.27, 0.28][e.kind], rage = 1 - e.hp / e.max;
     if (rage >= 0.65 && !e.dying) { // rage aura
       ART.glow(ctx, e.x + e.w / 2, e.y + e.h * 0.55, e.w * 1.4, ['#ff2a10', '#ff6a10', '#9a3aff'][e.kind], 0.18 + 0.08 * Math.sin(f * 0.2));
@@ -972,6 +984,10 @@ class Run {
       const r = e.w / 2 + 2, cx = e.x + e.w / 2, cy = e.y + e.h / 2, fx = BLADE_FX[this.blade], col = this.blade === 'steel' ? ARC_COL[e.lv - 1] : fx.col;
       ART.glow(ctx, cx, cy, r * 2.1, this.blade === 'steel' ? col : fx.glow, 0.6);
       ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.atan2(e.vy || 0, Math.abs(e.vx)) * e.face); ctx.scale(e.face, 1); SPR.tinted(ctx, 'slash', col, -r, -r, r * 2, r * 2); ctx.restore(); return;
+    }
+    if (e.tint) { // shard of a boss attack, in that boss's colour
+      ART.glow(ctx, e.x + e.w / 2, e.y + e.h / 2, 9, e.tint, 0.6); ctx.save(); ctx.translate(e.x + e.w / 2, e.y + e.h / 2); ctx.rotate(f * 0.25);
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.moveTo(0, -3.5); ctx.lineTo(2.2, 0); ctx.lineTo(0, 3.5); ctx.lineTo(-2.2, 0); ctx.closePath(); ctx.fill(); ctx.restore(); return;
     }
     const k = e.kind || 'orb', col = { arrow: null, orb: '#c86bff', fireball: '#ff8a1f' }[k];
     if (col) ART.glow(ctx, e.x + 4, e.y + 4, 14, col, 0.55);

@@ -516,14 +516,96 @@ const WORLDS = [
     nodes: [
       { id: 'w3s', type: 'start', x: 30, y: 170 }, { id: '3-1', type: 'level', x: 85, y: 170 }, { id: '3-2', type: 'level', x: 85, y: 105 },
       { id: '3-3', type: 'level', x: 160, y: 105 }, { id: 'w3h', type: 'shop', x: 160, y: 170 }, { id: '3-4', type: 'level', x: 235, y: 105 },
-      { id: '3-S', type: 'secret', x: 235, y: 45, need: 40 }, { id: '3-C', type: 'castle', x: 320, y: 105 }],
-    edges: [['w3s', '3-1'], ['3-1', '3-2'], ['3-2', '3-3'], ['3-3', 'w3h'], ['3-3', '3-4'], ['3-4', '3-S'], ['3-4', '3-C']] },
+      { id: '3-S', type: 'secret', x: 235, y: 45, need: 40 }, { id: '3-C', type: 'castle', x: 320, y: 105 }, { id: 'w3n', type: 'next', x: 375, y: 150 }],
+    edges: [['w3s', '3-1'], ['3-1', '3-2'], ['3-2', '3-3'], ['3-3', 'w3h'], ['3-3', '3-4'], ['3-4', '3-S'], ['3-4', '3-C'], ['3-C', 'w3n']] },
 ];
+
+
+/* ───────────── LEVEL GENERATOR (worlds 4-10) ─────────────
+   Levels are assembled from hand-tuned sections with a fixed seed, so each level is always the same.
+   Every generated level is checked with the reachability tester (tools) before shipping. */
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function genLevel(b, o) {
+  const R = rng(o.seed), pick = a => a[Math.floor(R() * a.length)], ri = (a, z) => a + Math.floor(R() * (z - a + 1));
+  const W = b.w, foes = o.foes || 'eeqkh', runes = [];
+  let x = 0, t = 13;
+  const flat = (n, ch) => { for (let i = 0; i < n; i++, x++) { b.ground(x, x, t); if (ch) b.set(x, t, ch); } };
+  const foe = (xx) => { const c = pick(foes); if (c === 'b') b.e(xx, 'b', t - ri(3, 5)); else b.e(xx, c, t - 1); };
+  flat(9); b.e(3, '@', t - 1); if (o.intro) o.intro(b, t);
+  const secs = o.sections; let si = 0, checkpoint = false;
+  while (x < W - 30) {
+    const sec = secs[(si++ * 7 + ri(0, secs.length - 1)) % secs.length], x0 = x;
+    if (!checkpoint && x > W * 0.45) { flat(3); b.e(x - 2, 'K', t - 1); checkpoint = true; }
+    switch (sec) {
+      case 'run': { const n = ri(8, 12); flat(n); foe(x0 + ri(3, n - 2)); if (R() < 0.6) b.coins(x0 + 2, t - 3, ri(3, 5)); if (R() < 0.5 && t - 4 >= 3) b.s(x0 + ri(2, n - 5), t - 4, pick(['?B?', 'B?B', '?M?', 'B$B', '??'])); break; }
+      case 'hill': { const h = ri(1, 2); b.terrain(x, t, `u${h} f${ri(4, 6)} d${h}`); x = b.end.x; flat(2); foe(x0 + h + 2); b.coins(x0 + h + 1, t - h - 3, 3); break; }
+      case 'gap': { flat(2); const g = ri(2, 3); x += g; flat(3); b.coins(x0 + 2, t - 3, g); if (R() < 0.4) b.e(x - 1, pick(foes.replace('b', '') || 'e'), t - 1); break; }
+      case 'pool': { flat(2); const n = ri(2, 3); for (let i = 0; i < n; i++, x++) { b.ground(x, x, t + 1); b.set(x, t, '.'); for (let y = t; y < 15; y++) b.set(x, y, 'w'); } flat(1); for (let i = 0; i < n; i++, x++) { for (let y = t; y < 15; y++) b.set(x, y, 'w'); } flat(3); b.coins(x0 + 3, t - 3, n * 2); break; }
+      case 'islands': { flat(2); const ix = x; x += 10; const h1 = t - ri(1, 2), h2 = t - ri(2, 3);
+        b.island(ix + 2, h1, 2); b.island(ix + 6, h2, 2); b.coins(ix + 2, h1 - 1, 2);
+        if (h2 - 3 >= 1) runes.push([ix + 6, h2 - 3]); flat(3); break; }
+      case 'step': { flat(2); if (t > 9) { b.terrain(x, t, 'U2'); t -= 2; } flat(ri(4, 7)); foe(x - 3); break; }
+      case 'drop': { flat(2); if (t < 13) { t += 2; } flat(ri(4, 6)); break; }
+      case 'spikes': { flat(3); for (let i = 0; i < 2; i++) b.set(x - 2 + i, t - 1, '^'); flat(4); break; }
+      case 'spring': { flat(3); b.e(x - 2, 's', t - 1); runes.push([x - 2, Math.max(1, t - 9)]); b.coins(x - 2, t - 6, 1); flat(3); break; }
+      case 'blocks': { flat(10); if (t - 4 >= 3) { b.s(x0 + 3, t - 4, pick(['?M?', 'BWB', '?$?', 'B?B?'])); runes.push([x0 + 4, Math.max(1, t - 8)]); } foe(x0 + 8); break; }
+      case 'ice': { for (let i = 0, n = ri(8, 12); i < n; i++, x++) { b.ground(x, x, t); b.set(x, t, 'I'); } foe(x - 3); break; }
+      case 'falling': { flat(2); const ix = x; x += 9; for (const dx of [1, 4, 7]) b.s(ix + dx, t - 1, 'n'); b.coins(ix + 1, t - 3, 7); flat(3); break; }
+      case 'crusher': { flat(9); b.e(x0 + 4, 'c', Math.max(1, t - 9)); break; }
+      case 'firebar': { flat(8); b.set(x0 + 4, t - 3, 'o'); break; }
+      case 'bats': { flat(10); b.e(x0 + 4, 'b', t - 4); b.e(x0 + 8, 'b', t - 5); break; }
+    }
+  }
+  flat(W - x); b.e(W - 7, 'G', t - 1);
+  // three runes, spread out (fall back to sky spots over flat ground)
+  const sorted = runes.sort((a, c) => a[0] - c[0]), chosen = [];
+  for (const r of sorted) if (!chosen.length || r[0] - chosen[chosen.length - 1][0] > W / 6) chosen.push(r);
+  while (chosen.length < 3) { const rx = Math.floor(W * (0.2 + chosen.length * 0.27)); chosen.push([rx, Math.max(1, b.surf(rx) - 4)]); chosen.sort((a, c) => a[0] - c[0]); }
+  for (const [rx, ry] of chosen.slice(0, 3)) b.set(rx, ry, 'R');
+  if (o.ceiling) b.ceil(0, W - 1, 2, '#');
+  if (o.decos) for (const [dx, k] of o.decos) b.deco(dx, k);
+}
+
+
+/* ───────────── WORLD 4: FROZEN GLACIER ───────────── */
+const GLACIER_DECO = [[14, 'icelantern'], [60, 'icecrystal'], [110, 'snowbanner'], [150, 'icecrystal']];
+Object.assign(LEVELS, {
+  '4-1': { name: 'Frostbitten Trail', style: 'glacier', w: 200, build(b) { genLevel(b, { seed: 4101, foes: 'eehhk', decos: GLACIER_DECO, sections: ['run', 'hill', 'gap', 'ice', 'islands', 'spikes', 'blocks', 'spring', 'run', 'falling', 'hill', 'gap'] }); } },
+  '4-2': { name: 'Icicle Caverns', style: 'glacierdeep', w: 200, build(b) { genLevel(b, { seed: 4207, foes: 'eebkq', ceiling: true, sections: ['run', 'bats', 'crusher', 'ice', 'pool', 'islands', 'step', 'drop', 'blocks', 'spring', 'run'] }); } },
+  '4-3': { name: 'Shattered Bridges', style: 'glacier', w: 200, build(b) { genLevel(b, { seed: 4311, foes: 'ehhqt', decos: GLACIER_DECO, sections: ['islands', 'falling', 'gap', 'islands', 'firebar', 'spring', 'ice', 'run', 'gap', 'blocks'] }); } },
+  '4-4': { name: 'Avalanche Pass', style: 'glacier', w: 210, build(b) { genLevel(b, { seed: 4419, foes: 'ekkqh', decos: GLACIER_DECO, sections: ['hill', 'step', 'run', 'spikes', 'drop', 'crusher', 'islands', 'ice', 'blocks', 'spring', 'falling'] }); } },
+  '4-S': { name: 'Crystal Hollow', style: 'glacierdeep', w: 180, secret: true, build(b) { genLevel(b, { seed: 4503, foes: 'bbh', ceiling: true, sections: ['blocks', 'islands', 'spring', 'falling', 'bats', 'ice', 'blocks', 'islands'] }); for (let x = 12; x < 160; x += 9) for (let i = 0; i < 3; i++) if (b.get(x + i, 8) === '.' && b.get(x + i, 9) === '.') b.set(x + i, 8, 'C'); } },
+  '4-C': { name: 'Colossus Gate', style: 'glacierdeep', w: 150, arena: 116, boss: 3, build(b) {
+    b.ground(0, 149, 13, '#'); b.ceil(0, 149, 2, '#');
+    b.e(3, '@');
+    for (let x = 8; x < 30; x++) b.set(x, 13, 'I');
+    b.s(12, 9, 'M');
+    b.lava(32, 35); b.island(33, 10, 2); b.s(34, 6, 'R');
+    b.s(42, 9, 'o'); b.e(46, 'h');
+    b.lava(52, 56); b.s(53, 11, 'n'); b.s(56, 11, 'n');
+    b.e(62, 'K');
+    b.box(68, 10, 72, 12, '#'); b.s(70, 6, 'o'); b.e(76, 'k');
+    b.lava(82, 86); b.island(84, 10, 1); b.s(84, 7, 'R');
+    b.e(92, 'h'); b.e(96, 'e');
+    b.box(100, 2, 110, 7, '#'); b.box(104, 6, 106, 7, '.'); b.s(105, 7, 'R');
+    b.s(108, 9, 'W');
+    // the arena: icy ledges on each side and a high crystal shelf in the middle
+    b.s(120, 9, '-----'); b.s(141, 9, '-----'); b.s(129, 6, '------');
+    b.e(140, 'Z', 12);
+  } },
+});
+WORLDS.push({ name: 'Frozen Glacier', scene: 'scene_glacier',
+  nodes: [
+    { id: 'w4s', type: 'start', x: 30, y: 165 }, { id: '4-1', type: 'level', x: 85, y: 165 }, { id: '4-2', type: 'level', x: 140, y: 120 },
+    { id: 'w4h', type: 'shop', x: 140, y: 175 }, { id: '4-3', type: 'level', x: 205, y: 120 }, { id: '4-4', type: 'level', x: 265, y: 85 },
+    { id: '4-S', type: 'secret', x: 205, y: 50, need: 56 }, { id: '4-C', type: 'castle', x: 330, y: 85 }],
+  edges: [['w4s', '4-1'], ['4-1', '4-2'], ['4-2', 'w4h'], ['4-2', '4-3'], ['4-3', '4-4'], ['4-3', '4-S'], ['4-4', '4-C']] });
 
 const BOSSES = [
   { name: 'The Warlord', hp: 10 },
   { name: 'Ancient Wyvern', hp: 14 },
   { name: 'The Necromancer', hp: 16 },
+  { name: 'The Frost Colossus', hp: 18 },
 ];
 
 const UPGRADES = [

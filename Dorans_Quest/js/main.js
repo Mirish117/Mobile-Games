@@ -2,10 +2,10 @@
 /* Doran's Quest: app shell (saves, input, screens, shop, HUD, main loop). */
 const SAVE_KEY = 'dorans-quest-v2';
 const $ = (id) => document.getElementById(id);
-const LEVEL_WORLD = (id) => +id[0] - 1;
+const LEVEL_WORLD = (id) => parseInt(id, 10) - 1;
 const totalRunes = () => Object.keys(LEVELS).length * 3;
 
-const BUILD = 12; // must match version.json; shown on the title screen. Bump both on every release.
+const BUILD = 13; // must match version.json; shown on the title screen. Bump both on every release.
 function defSave() {
   return { v: 1, started: false, lives: 5, coins: 0, power: 0, world: 0, node: 'w1s', unlocked: 0, cleared: {}, runes: {},
     upg: { hearts: 0, blade: 0, dash: 0, boots: 0, magnet: 0, wind: 0, acorn: 0, scarf: 0 }, bag: [], cards: [], star: false, bonusHeart: false, won: false,
@@ -307,7 +307,7 @@ const App = {
     if (r.kind === 'boss') {
       const wi = LEVEL_WORLD(id);
       s.unlocked = Math.max(s.unlocked, wi + 1);
-      if (wi === 2) { s.won = true; this.persist(); return this.showEnding(); }
+      if (wi === WORLDS.length - 1) { s.won = true; this.persist(); return this.showEnding(); }
       this.panel(`<h2>Sun Shard recovered!</h2><img class="shard" src="${this.icons.shard}"><p><b>${BOSSES[wi].name}</b> is beaten. ${wi + 1} of 3 shards found.</p>
         <div class="runes">${runeRow}</div><p>The road to <b>${WORLDS[wi + 1].name}</b> is open!</p><button class="big" data-act="toMap">To the map ▶</button>`);
       return;
