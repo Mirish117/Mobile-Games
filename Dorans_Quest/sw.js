@@ -1,7 +1,7 @@
 /* Doran's Quest service worker.
    Always tries the network first (bypassing the HTTP cache) so a new version on GitHub reaches
    home-screen installs right away; falls back to the cached copy when offline. */
-const V = 'dorans-quest-v13';
+const V = 'dorans-quest-v14';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/levels.js', 'js/stages.js', 'js/atlas.js', 'js/atlas2.js', 'js/art.js', 'js/bossrig.js', 'js/bossanim.js', 'js/bosses2.js', 'js/sheetart.js', 'js/audio.js', 'js/core.js', 'js/fx.js', 'js/game.js', 'js/map.js', 'js/main.js',
   'assets/sprites.png', 'assets/sprites2.png', 'assets/scene_glacier.jpg', 'assets/bosses.png', 'assets/scene_forest.jpg', 'assets/scene_ruins.jpg', 'assets/hero_hd.webp', 'assets/portrait.jpg',
   'assets/kit/forest/far.jpg', 'assets/kit/forest/mid.webp', 'assets/kit/forest/tiles.png', 'assets/kit/ruins/far.jpg', 'assets/kit/ruins/mid.webp', 'assets/kit/ruins/tiles.png', 'assets/kit/castle/far.jpg', 'assets/kit/castle/mid.webp', 'assets/kit/castle/tiles.png', 'assets/kit/frost/far.jpg', 'assets/kit/frost/mid.webp', 'assets/kit/frost/tiles.png',
