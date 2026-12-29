@@ -122,7 +122,7 @@ const SPR = (() => {
     ctx.fillStyle = '#0d0a18'; ctx.fillRect(0, 0, VW, VH);
     if (im && im.width) {
       const h = VH * 1.18, w = im.width * h / im.height, off = ((cam * 0.18) % (w * 2) + w * 2) % (w * 2);
-      const y = -camY * 0.25 - VH * 0.06;
+      const maxC = Math.max(1, ROWS * 16 - VH), y = -VH * 0.06 - Math.min(1, camY / maxC) * (h - VH * 1.02); // tall levels: parallax across the full height
       ctx.imageSmoothingEnabled = true;
       for (let k = -1; k < VW / w + 2; k++) {
         const x = k * w - off, mirror = ((k % 2) + 2) % 2 === 1;
