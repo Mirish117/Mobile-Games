@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const LEVEL_WORLD = (id) => parseInt(id, 10) - 1;
 const totalRunes = () => Object.keys(LEVELS).length * 3;
 
-const BUILD = 18; // must match version.json; shown on the title screen. Bump both on every release.
+const BUILD = 19; // must match version.json; shown on the title screen. Bump both on every release.
 function defSave() {
   return { v: 1, started: false, lives: 5, coins: 0, power: 0, world: 0, node: 'w1s', unlocked: 0, cleared: {}, runes: {},
     upg: { hearts: 0, blade: 0, dash: 0, boots: 0, magnet: 0, wind: 0, acorn: 0, scarf: 0 }, bag: [], cards: [], star: false, bonusHeart: false, won: false,
@@ -237,6 +237,7 @@ const App = {
           <button class="${s.started ? 'sec' : 'big'}" data-act="new">${s.started ? 'New Game' : '<span>▶ Begin the Quest</span>'}</button>
         </div>
         <div class="topts"><button data-act="sfx">${s.sfx ? '🔊' : '🔇'} Sound</button><button data-act="music">${s.music ? '🎵' : '🚫'} Music</button></div>
+        <button class="tprev" data-act="preview">✦ Try the new engine · Mega Man-style World 1</button>
         ${s.won ? `<div class="won">★ Sunlantern restored · ${this.runeTotal()}/${totalRunes()} runes</div>` : ''}
       </div>
       <div class="ver">build ${BUILD}</div>`;
@@ -393,6 +394,7 @@ const App = {
     AUDIO.init();
     switch (a) {
       case 'continue': AUDIO.sfx('select'); this.toMap(); break;
+      case 'preview': location.href = 'next/'; break;
       case 'new':
         if (s.started && !this.confirmNew) { this.confirmNew = true; this.toast('Tap New Game again to erase your progress'); setTimeout(() => this.confirmNew = false, 3000); return; }
         this.confirmNew = false; const keep = { sfx: s.sfx, music: s.music }; this.save = Object.assign(defSave(), keep); this.persist(); AUDIO.sfx('select'); this.showStory(); break;

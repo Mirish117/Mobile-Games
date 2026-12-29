@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Doran's Quest</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Doran's Quest">
+<meta name="theme-color" content="#0b0a16">
+<link rel="apple-touch-icon" href="../icons/icon-180.png">
+<link rel="stylesheet" href="css/next.css?v=1">
+</head>
+<body>
+<div id="game"></div>
+<div id="vignette"></div>
+<div id="flash"></div>
+
+<div id="hud" class="hidden">
+  <div class="hl">
+    <div class="chip port"><img src="../assets/portrait.jpg" alt=""><span id="hearts"></span></div>
+    <div class="chip" id="lives"></div>
+    <div class="chip" id="coins"></div>
+    <div class="chip runes" id="runes"></div>
+  </div>
+  <button id="pauseBtn" aria-label="Pause">❚❚</button>
+  <div id="bossbar" class="hidden"><div class="bn" id="bossName"></div><div class="bt"><div class="bf" id="bossFill"></div></div></div>
+  <div id="toast" class="hidden"></div>
+  <div id="stageName" class="hidden"></div>
+</div>
+
+<div id="touch" class="hidden">
+  <div id="stickZone"><div id="stickBase"><div id="stickKnob"></div></div><div class="hint">slide · up/down climbs</div></div>
+  <div id="btns">
+    <div class="tb" id="bDash"><b>»</b><small>Dash</small></div>
+    <div class="tb" id="bAtk"><b>⚔</b><small>Sword</small></div>
+    <div class="tb big" id="bJump"><b>⤒</b><small>Jump</small></div>
+  </div>
+</div>
+
+<div id="menu"></div>
+<div id="panel" class="hidden"></div>
+<div id="rotate" class="hidden"><div>↻</div><p>Turn your phone sideways to play</p></div>
+<div id="loading"><b>DORAN</b><span id="loadTxt">Loading…</span></div>
+
+<script src="lib/phaser.min.js"></script>
+<script src="../js/atlas.js?v=18"></script>
+<script src="../js/bossrig.js?v=18"></script>
+<script src="../js/audio.js?v=18"></script>
+<script src="src/core/level.js?v=1"></script>
+<script src="src/core/phys.js?v=1"></script>
+<script src="src/core/player.js?v=1"></script>
+<script src="src/core/ents.js?v=1"></script>
+<script src="src/core/boss.js?v=1"></script>
+<script src="src/core/game.js?v=1"></script>
+<script src="src/stages_w1.js?v=1"></script>
+<script src="src/view/input.js?v=1"></script>
+<script src="src/view/art.js?v=1"></script>
+<script src="src/view/scene.js?v=1"></script>
+<script src="src/app.js?v=1"></script>
+</body>
+</html>
