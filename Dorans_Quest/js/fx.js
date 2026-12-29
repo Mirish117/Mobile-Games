@@ -44,9 +44,11 @@ const FX = (() => {
         if (aberr > 0.02) { vec2 ca = (uv - 0.5) * aberr * 0.005; c.r = texture2D(scene, uv + ca).r; c.b = texture2D(scene, uv - ca).b; }
         // normal-mapped dynamic lighting: per-pixel normal from the image's luminance relief (3 taps)
         vec3 N = vec3(0.0, 0.0, 1.0);
-        if (hq == 1) {
-          float h0 = L(c), hr = L(texture2D(scene, uv + vec2(px.x * 1.5, 0.0)).rgb), hu = L(texture2D(scene, uv + vec2(0.0, px.y * 1.5)).rgb);
-          N = normalize(vec3((h0 - hr) * bump, (h0 - hu) * bump, 1.0));
+        if (hq >= 1) { // sharpen (unsharp mask from 4 neighbours) counters the upscale; on high also derive normals
+          vec3 cr = texture2D(scene, uv + vec2(px.x, 0.0)).rgb, cl = texture2D(scene, uv - vec2(px.x, 0.0)).rgb;
+          vec3 cu = texture2D(scene, uv + vec2(0.0, px.y)).rgb, cd = texture2D(scene, uv - vec2(0.0, px.y)).rgb;
+          if (hq == 2) { float h0 = L(c); N = normalize(vec3((h0 - L(cr)) * bump, (h0 - L(cu)) * bump, 1.0)); }
+          c = clamp(c + (c - (cr + cl + cu + cd) * 0.25) * 0.55, 0.0, 1.0);
         }
         vec2 fp = uv * res; vec3 light = amb; vec3 glow = vec3(0.0);
         for (int i = 0; i < ${MAXL}; i++) {
@@ -176,7 +178,7 @@ const FX = (() => {
       const n = Math.min(MAXL, lights.length), lp = new Float32Array(MAXL * 3), lc = new Float32Array(MAXL * 4);
       for (let i = 0; i < n; i++) { const l = lights[i]; lp[i * 3] = l.x; lp[i * 3 + 1] = H - l.y; lp[i * 3 + 2] = l.z || l.r * 0.35; lc[i * 4] = l.col[0] * l.k; lc[i * 4 + 1] = l.col[1] * l.k; lc[i * 4 + 2] = l.col[2] * l.k; lc[i * 4 + 3] = l.r; }
       gl.uniform3fv(u.lpos, lp); gl.uniform4fv(u.lcol, lc); gl.uniform1i(u.ln, quality === 'low' ? 0 : quality === 'medium' ? Math.min(n, 6) : n);
-      gl.uniform1i(u.hq, hq ? 1 : 0); gl.uniform1f(u.bump, 2.2); gl.uniform3fv(u.amb, Ls.amb); gl.uniform1f(u.rimK, Ls.rim);
+      gl.uniform1i(u.hq, hq ? 2 : quality === 'medium' ? 1 : 0); gl.uniform1f(u.bump, 2.2); gl.uniform3fv(u.amb, Ls.amb); gl.uniform1f(u.rimK, Ls.rim);
       gl.uniform1f(u.bloomK, useBloom ? Ls.bloom : 0); gl.uniform1f(u.raysK, hq && Ls.sun ? 0.22 : 0);
       gl.uniform1f(u.vig, 0.3); gl.uniform1f(u.aberr, JUICE.aberr);
       gl.uniform1f(u.fogK, Ls.fogK * 0.6); gl.uniform3fv(u.fogC, Ls.fog);
@@ -193,7 +195,7 @@ const FX = (() => {
   }
   let onChange = null;
   // how many pixels the game canvas may use: the GPU pass upscales, so fewer pixels = much less work per frame
-  function pixelBudget() { if (!active()) return 3200000; return { high: 1500000, medium: 1000000, low: 700000 }[quality] || 1500000; }
+  function pixelBudget() { if (!active()) return 3200000; return { high: 2000000, medium: 1300000, low: 800000 }[quality] || 2000000; }
   function setQuality(q) { userQ = q; try { localStorage.setItem('dq-gfx', q); } catch (e) { } quality = q === 'auto' ? 'high' : q; perf.slow = 0; apply(); if (onChange) onChange(); }
   return { init, resize, present, active, setQuality, frameTime, pixelBudget, set onChange(f) { onChange = f; }, get quality() { return quality; }, get setting() { return userQ; }, get ok() { return ok; }, LOOK };
 })();

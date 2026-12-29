@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const LEVEL_WORLD = (id) => parseInt(id, 10) - 1;
 const totalRunes = () => Object.keys(LEVELS).length * 3;
 
-const BUILD = 15; // must match version.json; shown on the title screen. Bump both on every release.
+const BUILD = 16; // must match version.json; shown on the title screen. Bump both on every release.
 function defSave() {
   return { v: 1, started: false, lives: 5, coins: 0, power: 0, world: 0, node: 'w1s', unlocked: 0, cleared: {}, runes: {},
     upg: { hearts: 0, blade: 0, dash: 0, boots: 0, magnet: 0, wind: 0, acorn: 0, scarf: 0 }, bag: [], cards: [], star: false, bonusHeart: false, won: false,
@@ -14,13 +14,13 @@ function defSave() {
 
 /* ── input: keyboard, touch, gamepad ── */
 const Input = {
-  keys: {}, touch: { left: false, right: false, jump: false, run: false, act: false, dash: false }, prev: {},
+  keys: {}, touch: { left: false, right: false, up: false, down: false, jump: false, run: false, act: false, dash: false }, prev: {},
   read() {
     const k = this.keys, t = this.touch, g = this.pad();
     const c = {
       left: !!(k.ArrowLeft || k.KeyA || t.left || g.left), right: !!(k.ArrowRight || k.KeyD || t.right || g.right),
-      up: !!(k.ArrowUp || k.KeyW || g.up), down: !!(k.ArrowDown || k.KeyS || g.down),
-      jump: !!(k.Space || k.KeyZ || k.KeyK || k.ArrowUp || k.KeyW || t.jump || g.jump),
+      up: !!(k.ArrowUp || k.KeyW || t.up || g.up), down: !!(k.ArrowDown || k.KeyS || t.down || g.down),
+      jump: !!(k.Space || k.KeyZ || k.KeyK || t.jump || g.jump),
       run: !!(t.run),
       act: !!(k.KeyX || k.KeyJ || t.act || g.act),
       dash: !!(k.KeyC || k.KeyL || k.ShiftLeft || k.ShiftRight || t.dash || g.dash),
@@ -125,7 +125,7 @@ const App = {
     const W = innerWidth, H = innerHeight;
     let cw = W, ch = H;
     if (W / H < 1.25) ch = Math.round(W * 240 / 300); // portrait: letterbox a landscape view
-    let d = Math.min(window.devicePixelRatio || 1, FX.active() ? 2 : 2.5); const budget = FX.pixelBudget();
+    let d = Math.min(window.devicePixelRatio || 1, FX.active() ? 2.25 : 2.5); const budget = FX.pixelBudget();
     while (cw * ch * d * d > budget && d > 0.75) d -= 0.125;
     this.cv.width = Math.round(cw * d); this.cv.height = Math.round(ch * d);
     this.cv.style.width = cw + 'px'; this.cv.style.height = ch + 'px';
@@ -141,23 +141,27 @@ const App = {
     addEventListener('blur', () => { Input.keys = {}; });
     document.addEventListener('pointerdown', () => AUDIO.init(), { capture: true });
     const pad = $('touch'), pts = new Map();
-    const stick = $('stick'), knob = $('knob'), a = $('tbA'), b = $('tbB'), dB = $('tbD'), bl = $('tbL'), br = $('tbR');
+    const stick = $('stick'), knob = $('knob'), a = $('tbA'), b = $('tbB'), dB = $('tbD'), bl = $('tbL'), br = $('tbR'), bu = $('tbUp'), bd = $('tbDn');
     let stickId = null, sx = 0, sy = 0;
     const recompute = () => {
-      const t = Input.touch; t.left = t.right = t.jump = t.run = t.act = t.dash = false;
+      const t = Input.touch; t.left = t.right = t.up = t.down = t.jump = t.run = t.act = t.dash = false;
       const W = innerWidth, rb = b.getBoundingClientRect(), rd = dB.getBoundingClientRect();
       const cB = [rb.left + rb.width / 2, rb.top + rb.height / 2], rB = rb.width / 2 + 12, cD = [rd.left + rd.width / 2, rd.top + rd.height / 2], rD = rd.width / 2 + 12;
       const buttons = this.save.controls === 'buttons';
       for (const [id, p] of pts) {
         if (p.x < W * 0.45) {
-          if (buttons) { const r1 = bl.getBoundingClientRect(), r2 = br.getBoundingClientRect(); const mid = (r1.right + r2.left) / 2; if (p.x < mid) t.left = true; else t.right = true; continue; }
+          if (buttons) { const hit = (el) => { const r = el.getBoundingClientRect(); return p.x >= r.left - 6 && p.x <= r.right + 6 && p.y >= r.top - 6 && p.y <= r.bottom + 6; };
+            if (hit(bu)) { t.up = true; continue; } if (hit(bd)) { t.down = true; continue; }
+            const r1 = bl.getBoundingClientRect(), r2 = br.getBoundingClientRect(); const mid = (r1.right + r2.left) / 2; if (p.x < mid) t.left = true; else t.right = true; continue; }
           if (stickId === null) { stickId = id; sx = p.x; sy = p.y; }
           if (id === stickId) {
-            let dx = p.x - sx; const max = 46;
+            let dx = p.x - sx, dy = p.y - sy; const max = 46;
             if (dx > max) { sx = p.x - max; dx = max; } if (dx < -max) { sx = p.x + max; dx = -max; }
+            if (dy > max) { sy = p.y - max; dy = max; } if (dy < -max) { sy = p.y + max; dy = -max; }
             if (dx < -12) t.left = true; else if (dx > 12) t.right = true;
+            if (dy < -20) t.up = true; else if (dy > 20) t.down = true; // push up/down: ladders
             if (Math.abs(dx) > 40) t.run = true;
-            stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; knob.style.transform = `translate(${dx}px,0)`;
+            stick.style.left = sx + 'px'; stick.style.top = sy + 'px'; knob.style.transform = `translate(${dx}px,${dy * 0.6}px)`;
           }
         } else {
           if (Math.hypot(p.x - cB[0], p.y - cB[1]) < rB) t.act = true; else if (Math.hypot(p.x - cD[0], p.y - cD[1]) < rD) t.dash = true; else t.jump = true;
@@ -167,7 +171,7 @@ const App = {
       stick.classList.toggle('on', stickId !== null);
       if (stickId === null) knob.style.transform = '';
       a.classList.toggle('on', t.jump); b.classList.toggle('on', t.act); dB.classList.toggle('on', t.dash);
-      bl.classList.toggle('on', t.left); br.classList.toggle('on', t.right);
+      bl.classList.toggle('on', t.left); br.classList.toggle('on', t.right); bu.classList.toggle('on', t.up); bd.classList.toggle('on', t.down);
     };
     pad.addEventListener('pointerdown', (e) => { e.preventDefault(); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { pad.setPointerCapture(e.pointerId); } catch (_) { } recompute(); });
     pad.addEventListener('pointermove', (e) => { if (pts.has(e.pointerId)) { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); recompute(); } });

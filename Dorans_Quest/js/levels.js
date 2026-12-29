@@ -14,8 +14,8 @@
            t thornspitter  c crusher (2x2, y = top row)  o firebar  m moving ledge  v lift
            n falling ledge  s spring  K checkpoint  G goal  Z boss  R rune coin (3 per level) */
 
-const ROWS = 15;
-const ENT_CHARS = '@eqkbhtcomvnsKGZR';
+let ROWS = 15; // level height in tiles: set per level (tall levels have vertical shafts)
+const ENT_CHARS = '@eqkbhtcomvnsKGZREx123TVP+';
 
 class LB {
   constructor(w) { this.w = w; this.t = []; for (let y = 0; y < ROWS; y++) this.t.push(new Array(w).fill('.')); }
@@ -29,6 +29,8 @@ class LB {
   stairs(x, h, dir = 1, ch = '=') { for (let i = 0; i < h; i++) { const hh = dir > 0 ? i + 1 : h - i; for (let k = 0; k < hh; k++) this.set(x + i, 12 - k, ch); } return this; }
   coins(x, y, n) { for (let i = 0; i < n; i++) this.set(x + i, y, 'C'); return this; }
   e(x, ch, y = 12) { return this.set(x, y, ch); }
+  /* stamp an ASCII room at tile (x, y): every character is placed as written; a space leaves the tile unchanged */
+  map(x, y, rows) { rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) if (r[i] !== ' ') this.set(x + i, y + j, r[i]); }); return this; }
   ceil(x0, x1, rows = 2, ch = '#') { for (let x = x0; x <= x1; x++) for (let y = 0; y < rows; y++) this.set(x, y, ch); return this; }
   /* organic terrain: f=flat i=ice-flat u=slope up d=slope down g=gap w=hazard pool U/D=cliff up/down (n tiles each) */
   terrain(x0, top, spec) {
