@@ -514,7 +514,7 @@ const WORLDS = [
       { id: '2-2', type: 'level', x: 160, y: 60 }, { id: '2-3', type: 'level', x: 160, y: 125 }, { id: '2-4', type: 'level', x: 235, y: 125 },
       { id: '2-S', type: 'secret', x: 235, y: 175, need: 24 }, { id: '2-C', type: 'castle', x: 310, y: 125 }, { id: 'w2n', type: 'next', x: 370, y: 125 }],
     edges: [['w2s', '2-1'], ['2-1', 'w2h'], ['2-1', '2-2'], ['2-2', '2-3'], ['2-3', '2-4'], ['2-4', '2-S'], ['2-4', '2-C'], ['2-C', 'w2n']] },
-  { name: 'Dread Castle', scene: 'bg_castle',
+  { name: 'Dread Castle', scene: 'kit_castle_far',
     nodes: [
       { id: 'w3s', type: 'start', x: 30, y: 170 }, { id: '3-1', type: 'level', x: 85, y: 170 }, { id: '3-2', type: 'level', x: 85, y: 105 },
       { id: '3-3', type: 'level', x: 160, y: 105 }, { id: 'w3h', type: 'shop', x: 160, y: 170 }, { id: '3-4', type: 'level', x: 235, y: 105 },
