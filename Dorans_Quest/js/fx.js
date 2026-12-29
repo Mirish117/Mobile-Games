@@ -13,7 +13,7 @@ const FX = (() => {
   let gl = null, cv = null, src = null, ok = false, quality = 'high', userQ = 'auto';
   let progs = {}, tex = {}, fbos = {}, W = 0, H = 0, qw = 0, qh = 0, quad = null;
   const perf = { t: 0, n: 0, slow: 0 };
-  const MAXL = 16;
+  const MAXL = 10;
 
   const VS = 'attribute vec2 p; varying vec2 uv; void main(){ uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }';
   const HDR = 'precision mediump float; varying vec2 uv;';
@@ -30,26 +30,23 @@ const FX = (() => {
       void main(){ vec2 dir = (uv - sun) * dens / 24.0; vec2 q = uv; vec3 acc = vec3(0.0); float w = 1.0;
         for (int i = 0; i < 24; i++) { q -= dir; acc += texture2D(t, q).rgb * w; w *= 0.93; }
         gl_FragColor = vec4(acc / 10.0, 1.0); }`,
-    comp: HDR + `uniform sampler2D scene, bloom, dof, rays; uniform vec2 res; uniform float time;
+    comp: HDR + `uniform sampler2D scene, bloom, rays; uniform vec2 res; uniform float time;
       uniform vec3 lpos[${MAXL}]; uniform vec4 lcol[${MAXL}]; uniform int ln; uniform float bump; uniform vec3 amb;
-      uniform float bloomK, raysK, tilt, vig, aberr, grain, fogK, flashA, dmg; uniform vec3 fogC, flashC, lift, gam, gain; uniform float sat, rimK;
+      uniform float bloomK, raysK, vig, aberr, fogK, flashA, dmg; uniform vec3 fogC, flashC, lift, gam, gain; uniform float sat, rimK;
       uniform int hq;
       float L(vec3 c){ return dot(c, vec3(0.299, 0.587, 0.114)); }
       float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
         return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
       void main(){
-        vec2 px = 1.0 / res; vec2 ca = (uv - 0.5) * aberr * 0.006;
-        vec3 c = vec3(texture2D(scene, uv + ca).r, texture2D(scene, uv).g, texture2D(scene, uv - ca).b);
-        // HD-2D depth of field: soft top and bottom bands (tilt-shift)
-        float band = smoothstep(0.16, 0.0, uv.y) * 0.8 + smoothstep(0.88, 1.0, uv.y) * 0.9;
-        c = mix(c, texture2D(dof, uv).rgb, clamp(band * tilt, 0.0, 1.0));
-        // normal-mapped dynamic lighting: per-pixel normal from the image's luminance relief
+        vec2 px = 1.0 / res;
+        vec3 c = texture2D(scene, uv).rgb;
+        if (aberr > 0.02) { vec2 ca = (uv - 0.5) * aberr * 0.005; c.r = texture2D(scene, uv + ca).r; c.b = texture2D(scene, uv - ca).b; }
+        // normal-mapped dynamic lighting: per-pixel normal from the image's luminance relief (3 taps)
         vec3 N = vec3(0.0, 0.0, 1.0);
         if (hq == 1) {
-          float hl = L(texture2D(scene, uv - vec2(px.x, 0.0)).rgb), hr = L(texture2D(scene, uv + vec2(px.x, 0.0)).rgb);
-          float hd = L(texture2D(scene, uv - vec2(0.0, px.y)).rgb), hu = L(texture2D(scene, uv + vec2(0.0, px.y)).rgb);
-          N = normalize(vec3((hl - hr) * bump, (hd - hu) * bump, 1.0));
+          float h0 = L(c), hr = L(texture2D(scene, uv + vec2(px.x * 1.5, 0.0)).rgb), hu = L(texture2D(scene, uv + vec2(0.0, px.y * 1.5)).rgb);
+          N = normalize(vec3((h0 - hr) * bump, (h0 - hu) * bump, 1.0));
         }
         vec2 fp = uv * res; vec3 light = amb; vec3 glow = vec3(0.0);
         for (int i = 0; i < ${MAXL}; i++) {
@@ -61,7 +58,7 @@ const FX = (() => {
           float diff = max(dot(N, Ld), 0.0);
           float rim = pow(1.0 - clamp(N.z, 0.0, 1.0), 1.5) * max(dot(normalize(N.xy + 1e-4), normalize(d + 1e-4)), 0.0);
           light += lcol[i].rgb * att * (diff + rim * rimK);
-          glow += lcol[i].rgb * att * att * 0.12;
+          glow += lcol[i].rgb * att * att * 0.05;
         }
         c = c * light + glow;
         // height fog: drifting mist, thicker low on screen
@@ -79,7 +76,6 @@ const FX = (() => {
         c *= mix(1.0 - vig, 1.0, vg);
         c = mix(c, c * vec3(1.0, 0.35, 0.35), dmg * (1.0 - vg) * 0.9);
         c = mix(c, flashC, flashA);
-        c += (hash(uv * res + time) - 0.5) * grain;
         gl_FragColor = vec4(c, 1.0);
       }`,
   };
@@ -105,7 +101,7 @@ const FX = (() => {
     src = source;
     try {
       cv = document.createElement('canvas'); cv.id = 'fx';
-      cv.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;';
+      cv.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;z-index:1;';
       src.parentNode.insertBefore(cv, src.nextSibling);
       gl = cv.getContext('webgl', { alpha: false, antialias: false, depth: false, stencil: false, premultipliedAlpha: false, powerPreference: 'high-performance' });
       if (!gl) throw new Error('no webgl');
@@ -127,12 +123,16 @@ const FX = (() => {
   }
   function resize() {
     if (!ok) return;
-    W = src.width; H = src.height; cv.width = W; cv.height = H; cv.style.width = src.style.width; cv.style.height = src.style.height;
-    cv.style.left = src.offsetLeft + 'px'; cv.style.top = src.offsetTop + 'px';
+    W = src.width; H = src.height; cv.width = W; cv.height = H;
+    place();
     qw = Math.max(1, Math.round(W / 4)); qh = Math.max(1, Math.round(H / 4));
     for (const k in fbos) { gl.deleteFramebuffer(fbos[k].f); gl.deleteTexture(fbos[k].t); }
-    fbos = { a: mkFbo(qw, qh), b: mkFbo(qw, qh), dofA: mkFbo(qw, qh), dofB: mkFbo(qw, qh), rays: mkFbo(qw, qh) };
+    fbos = { a: mkFbo(qw, qh), b: mkFbo(qw, qh), rays: mkFbo(qw, qh) };
   }
+  function place() { // match the game canvas's on-screen rectangle exactly
+    const r = src.getBoundingClientRect(); cv.style.left = r.left + 'px'; cv.style.top = r.top + 'px'; cv.style.width = r.width + 'px'; cv.style.height = r.height + 'px';
+  }
+  let placeT = 0;
   function pass(name, target, set) {
     const P = progs[name]; gl.useProgram(P.p);
     gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.f : null); gl.viewport(0, 0, target ? target.w : W, target ? target.h : H);
@@ -142,7 +142,7 @@ const FX = (() => {
 
   /* look of each world: ambient light, grading, fog, sun for god rays, bloom */
   const LOOK = {
-    _: { amb: [1, 1, 1], lift: [0, 0, 0], gam: [1, 1, 1], gain: [1, 1, 1], sat: 1.05, fog: [0.5, 0.55, 0.7], fogK: 0.05, sun: null, bloom: 0.55, th: 0.72, tilt: 0.75, rim: 0.6 },
+    _: { amb: [1, 1, 1], lift: [0, 0, 0], gam: [1, 1, 1], gain: [1, 1, 1], sat: 1.05, fog: [0.5, 0.55, 0.7], fogK: 0.03, sun: null, bloom: 0.3, th: 0.8, tilt: 0, rim: 0.45 },
     forest: { amb: [0.9, 0.93, 1], lift: [0.01, 0.015, 0.04], gain: [1.02, 1.03, 1.06], sat: 1.12, fog: [0.35, 0.45, 0.6], fogK: 0.09, sun: [0.82, 0.08], bloom: 0.6 },
     grove: { amb: [0.78, 0.84, 0.9], lift: [0.0, 0.02, 0.03], sat: 1.1, fog: [0.2, 0.35, 0.35], fogK: 0.14, sun: null, bloom: 0.7 },
     ruins: { amb: [0.98, 0.94, 0.9], lift: [0.03, 0.01, 0.0], gain: [1.06, 1.0, 0.95], sat: 1.12, fog: [0.7, 0.5, 0.45], fogK: 0.07, sun: [0.18, 0.1], bloom: 0.65 },
@@ -159,44 +159,41 @@ const FX = (() => {
     if (!active()) return;
     const L0 = LOOK._, Ls = Object.assign({}, L0, LOOK[style] || {});
     const hq = quality === 'high';
-    if (W !== src.width || H !== src.height) resize();
+    if (W !== src.width || H !== src.height) resize(); else if (++placeT % 30 === 0) place();
     gl.bindTexture(gl.TEXTURE_2D, tex.scene);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
     const useBloom = quality !== 'low';
     if (useBloom) { // bloom chain (quarter res)
       pass('bright', fbos.a, u => { bindT(0, tex.scene, u.t); gl.uniform1f(u.th, Ls.th); });
-      for (let i = 0; i < 2; i++) {
-        pass('blur', fbos.b, u => { bindT(0, fbos.a.t, u.t); gl.uniform2f(u.d, 1 / qw, 0); });
-        pass('blur', fbos.a, u => { bindT(0, fbos.b.t, u.t); gl.uniform2f(u.d, 0, 1 / qh); });
-      }
-      // depth of field source
-      pass('copy', fbos.dofA, u => bindT(0, tex.scene, u.t));
-      pass('blur', fbos.dofB, u => { bindT(0, fbos.dofA.t, u.t); gl.uniform2f(u.d, 1 / qw, 0); });
-      pass('blur', fbos.dofA, u => { bindT(0, fbos.dofB.t, u.t); gl.uniform2f(u.d, 0, 1 / qh); });
+      pass('blur', fbos.b, u => { bindT(0, fbos.a.t, u.t); gl.uniform2f(u.d, 1.5 / qw, 0); });
+      pass('blur', fbos.a, u => { bindT(0, fbos.b.t, u.t); gl.uniform2f(u.d, 0, 1.5 / qh); });
       if (hq && Ls.sun) pass('rays', fbos.rays, u => { bindT(0, fbos.a.t, u.t); gl.uniform2f(u.sun, Ls.sun[0], 1 - Ls.sun[1]); gl.uniform1f(u.dens, 0.9); });
     }
     pass('comp', null, u => {
-      bindT(0, tex.scene, u.scene); bindT(1, useBloom ? fbos.a.t : tex.scene, u.bloom); bindT(2, useBloom ? fbos.dofA.t : tex.scene, u.dof); bindT(3, fbos.rays.t, u.rays);
+      bindT(0, tex.scene, u.scene); bindT(1, useBloom ? fbos.a.t : tex.scene, u.bloom); bindT(3, fbos.rays.t, u.rays);
       gl.uniform2f(u.res, W, H); gl.uniform1f(u.time, t);
       const n = Math.min(MAXL, lights.length), lp = new Float32Array(MAXL * 3), lc = new Float32Array(MAXL * 4);
       for (let i = 0; i < n; i++) { const l = lights[i]; lp[i * 3] = l.x; lp[i * 3 + 1] = H - l.y; lp[i * 3 + 2] = l.z || l.r * 0.35; lc[i * 4] = l.col[0] * l.k; lc[i * 4 + 1] = l.col[1] * l.k; lc[i * 4 + 2] = l.col[2] * l.k; lc[i * 4 + 3] = l.r; }
-      gl.uniform3fv(u.lpos, lp); gl.uniform4fv(u.lcol, lc); gl.uniform1i(u.ln, quality === 'low' ? Math.min(n, 4) : n);
+      gl.uniform3fv(u.lpos, lp); gl.uniform4fv(u.lcol, lc); gl.uniform1i(u.ln, quality === 'low' ? 0 : quality === 'medium' ? Math.min(n, 6) : n);
       gl.uniform1i(u.hq, hq ? 1 : 0); gl.uniform1f(u.bump, 2.2); gl.uniform3fv(u.amb, Ls.amb); gl.uniform1f(u.rimK, Ls.rim);
-      gl.uniform1f(u.bloomK, useBloom ? Ls.bloom : 0); gl.uniform1f(u.raysK, hq && Ls.sun ? 0.35 : 0); gl.uniform1f(u.tilt, useBloom ? Ls.tilt : 0);
-      gl.uniform1f(u.vig, 0.38); gl.uniform1f(u.aberr, JUICE.aberr); gl.uniform1f(u.grain, hq ? 0.025 : 0);
-      gl.uniform1f(u.fogK, Ls.fogK); gl.uniform3fv(u.fogC, Ls.fog);
+      gl.uniform1f(u.bloomK, useBloom ? Ls.bloom : 0); gl.uniform1f(u.raysK, hq && Ls.sun ? 0.22 : 0);
+      gl.uniform1f(u.vig, 0.3); gl.uniform1f(u.aberr, JUICE.aberr);
+      gl.uniform1f(u.fogK, Ls.fogK * 0.6); gl.uniform3fv(u.fogC, Ls.fog);
       gl.uniform1f(u.flashA, JUICE.flash); gl.uniform3fv(u.flashC, JUICE.flashCol); gl.uniform1f(u.dmg, JUICE.dmg);
       gl.uniform3fv(u.lift, Ls.lift); gl.uniform3fv(u.gam, Ls.gam); gl.uniform3fv(u.gain, Ls.gain); gl.uniform1f(u.sat, Ls.sat);
     });
   }
   /* auto quality: if frames run long for a couple of seconds, step down one level */
-  function frameTime(ms) {
-    if (userQ !== 'auto' || !active()) return;
+  function frameTime(ms) { // ms = time between displayed frames
+    if (userQ !== 'auto' || !active() || document.hidden || ms > 250) return;
     perf.t += ms; perf.n++;
-    if (perf.n >= 90) { const avg = perf.t / perf.n; perf.t = perf.n = 0;
-      if (avg > 21) { if (++perf.slow >= 2) { quality = quality === 'high' ? 'medium' : quality === 'medium' ? 'low' : 'off'; perf.slow = 0; apply(); } } else perf.slow = 0; }
+    if (perf.n >= 60) { const avg = perf.t / perf.n; perf.t = perf.n = 0;
+      if (avg > 19.5) { if (++perf.slow >= 2) { quality = quality === 'high' ? 'medium' : quality === 'medium' ? 'low' : 'off'; perf.slow = 0; apply(); if (onChange) onChange(); } } else perf.slow = 0; }
   }
-  function setQuality(q) { userQ = q; try { localStorage.setItem('dq-gfx', q); } catch (e) { } quality = q === 'auto' ? 'high' : q; perf.slow = 0; apply(); }
-  return { init, resize, present, active, setQuality, frameTime, get quality() { return quality; }, get setting() { return userQ; }, get ok() { return ok; }, LOOK };
+  let onChange = null;
+  // how many pixels the game canvas may use: the GPU pass upscales, so fewer pixels = much less work per frame
+  function pixelBudget() { if (!active()) return 3200000; return { high: 1500000, medium: 1000000, low: 700000 }[quality] || 1500000; }
+  function setQuality(q) { userQ = q; try { localStorage.setItem('dq-gfx', q); } catch (e) { } quality = q === 'auto' ? 'high' : q; perf.slow = 0; apply(); if (onChange) onChange(); }
+  return { init, resize, present, active, setQuality, frameTime, pixelBudget, set onChange(f) { onChange = f; }, get quality() { return quality; }, get setting() { return userQ; }, get ok() { return ok; }, LOOK };
 })();

@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const LEVEL_WORLD = (id) => parseInt(id, 10) - 1;
 const totalRunes = () => Object.keys(LEVELS).length * 3;
 
-const BUILD = 14; // must match version.json; shown on the title screen. Bump both on every release.
+const BUILD = 15; // must match version.json; shown on the title screen. Bump both on every release.
 function defSave() {
   return { v: 1, started: false, lives: 5, coins: 0, power: 0, world: 0, node: 'w1s', unlocked: 0, cleared: {}, runes: {},
     upg: { hearts: 0, blade: 0, dash: 0, boots: 0, magnet: 0, wind: 0, acorn: 0, scarf: 0 }, bag: [], cards: [], star: false, bonusHeart: false, won: false,
@@ -50,7 +50,7 @@ const App = {
   init() {
     this.cv = $('cv'); this.ctx = this.cv.getContext('2d');
     this.save = this.load();
-    FX.init(this.cv); JUICE.enabled = this.save.shake !== false; // HD-2D post-processing + feel settings
+    FX.init(this.cv); FX.onChange = () => this.resize(); JUICE.enabled = this.save.shake !== false; // HD-2D post-processing + feel settings
     AUDIO.setSfx(this.save.sfx); AUDIO.setMusic(this.save.music);
     this.map = new WorldMap(this);
     this.resize(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
@@ -64,9 +64,8 @@ const App = {
     SPR.load(() => { this.makeIcons(); this.showTitle(); $('loading').classList.add('hidden'); });
     // fixed 60 Hz simulation, rendered every display frame with interpolation (smooth on 60/90/120 Hz screens)
     const loop = (t) => {
-      const t0 = performance.now();
       CLOCK.tick(t, () => this.step());
-      this.render(); FX.frameTime(performance.now() - t0 + (CLOCK.frameDt * 1000 > 20 ? CLOCK.frameDt * 1000 - 16.7 : 0));
+      this.render(); FX.frameTime(CLOCK.frameDt * 1000);
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -126,8 +125,8 @@ const App = {
     const W = innerWidth, H = innerHeight;
     let cw = W, ch = H;
     if (W / H < 1.25) ch = Math.round(W * 240 / 300); // portrait: letterbox a landscape view
-    let d = Math.min(window.devicePixelRatio || 1, 2.5);
-    while (cw * ch * d * d > 3200000 && d > 1) d -= 0.25;
+    let d = Math.min(window.devicePixelRatio || 1, FX.active() ? 2 : 2.5); const budget = FX.pixelBudget();
+    while (cw * ch * d * d > budget && d > 0.75) d -= 0.125;
     this.cv.width = Math.round(cw * d); this.cv.height = Math.round(ch * d);
     this.cv.style.width = cw + 'px'; this.cv.style.height = ch + 'px';
     this.VH = 240; const S = this.cv.height / 240; this.VW = this.cv.width / S;
