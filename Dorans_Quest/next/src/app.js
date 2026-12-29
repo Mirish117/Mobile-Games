@@ -12,6 +12,7 @@ class BootScene extends Phaser.Scene {
     const A = '../assets/';
     this.load.image('spr', A + 'sprites.png');
     this.load.image('bosses', A + 'bosses.png');
+    this.load.spritesheet('climb', A + 'doran_climb.png', { frameWidth: 120, frameHeight: 205 });
     for (const k of ['forest']) { this.load.image('far_' + k, A + `kit/${k}/far.jpg`); this.load.image('mid_' + k, A + `kit/${k}/mid.webp`); this.load.image('kt_' + k, A + `kit/${k}/tiles.png`); }
     this.load.on('progress', v => { $('loadTxt').textContent = `Loading… ${Math.round(v * 100)}%`; });
   }
