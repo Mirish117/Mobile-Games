@@ -113,7 +113,8 @@ function updatePlayer(p, I, G) {
       G.emit('sfx', 'jump'); G.emit('fx', { k: 'dust', x: cx(), y: p.y + p.h, n: 4 });
     }
   }
-  if (!I.jump && p.vy < PL.CUT && !W) p.vy = PL.CUT;
+  if (p.bounce > 0) p.bounce--;
+  if (!I.jump && p.vy < PL.CUT && !W && !(p.bounce > 0)) p.vy = PL.CUT; // mushroom bounces always launch fully
   if (p.dash === 0 || p.onGround) {
     const hang = Math.abs(p.vy) < 0.7 && I.jump && !p.onGround ? 0.55 : 1;
     p.vy = W ? Math.min(1.7, p.vy + 0.11) : Math.min(PL.MAXF, p.vy + PL.GRAV * hang);

@@ -229,6 +229,37 @@ const AUDIO = (() => {
     beast: { bpm: 164, chords: 'Am Am F G Am Am F E', bass: ['R R O R R R O R R R O R R O R R', 0.16], gtr: ['x x . x x . x x x . x x . X - -', 0.13], pad: ['rorgan', 0.025],
       mel: ['lead', 0.072, J(['A4 - C5 - E5 - A5 -', 'G5 - E5 - C5 - E5 -', 'F5 - - - A5 - C6 -', 'B5 - G5 - D5 - B4 -', 'A4 - C5 - E5 - A5 -', 'C6 - B5 - A5 - E5 -', 'F5 - A5 - C6 - A5 -', 'G#5 - - - B5 - E6 -'])],
       drums: ['c+k h k h s h k k k h k h s h k h', 'k h k h s h k k k h k h s s t T'], dv: 0.6 },
+    // World 5 Blightfen: eerie swamp waltz-rock in C minor, harpsichord drips, flute
+    blight: { bpm: 116, chords: 'Cm Ab Fm G Cm Ab Eb G', pad: ['rorgan', 0.035], arp: ['harpsi', '0 2 4 2 3 2 1 2 0 2 4 3 2 1 0 1', 0.04], bass: ['R . . R . . R . R . . R . . O .', 0.18], gtr: ['x . . x . . x . x . . . x . . .', 0.09],
+      mel: ['flute', 0.06, J(['G5 - - Eb5 - - C5 -', 'Ab5 - - - G5 - Eb5 -', 'F5 - - Ab5 - - C6 -', 'B5 - - - D5 - - -', 'C6 - - Bb5 - - G5 -', 'Ab5 - Eb5 - C5 - Eb5 -', 'G5 - - F5 - Eb5 - -', 'D5 - - - B4 - - -'])],
+      mel2: ['lead', 0.04, J(['C5 - - - - - - -', 'C5 - - - - - - -', 'C5 - - - - - - -', 'B4 - - - - - - -', 'Eb5 - - - - - - -', 'Eb5 - - - - - - -', 'Bb4 - - - - - - -', 'B4 - - - - - - -'])],
+      drums: ['k . . h s . . h k . k h s . . h', 'k . . h s . . h k . k h s . t T'], dv: 0.5 },
+    // World 6 Ashen Crucible: molten D minor riffs, organ blasts
+    crucible: { bpm: 152, chords: 'Dm Bb C A Dm Bb Gm A', pad: ['rorgan', 0.03], bass: ['R R O R R O R R R R O R R O O R', 0.17], gtr: ['x x . x x . X - x x . x x . X -', 0.13],
+      mel: ['lead', 0.072, J(['D5 - F5 - A5 - D6 -', 'D6 - C6 - Bb5 - A5 -', 'G5 - - - E5 - C5 -', 'C#5 - - - E5 - A5 -', 'A5 - - G5 F5 - E5 -', 'F5 - D5 - Bb4 - D5 -', 'G5 - Bb5 - D6 - Bb5 -', 'A5 - - - C#6 - E6 -'])],
+      drums: ['k . h k s . h k k . h k s . h h', 'k . h k s . h k k . h k s s t T'], dv: 0.58 },
+    // World 7 Drowned Cathedral: slow, echoing A minor, choir-like organ and bells
+    tide: { bpm: 92, echo: 0.3, chords: 'Am F C G Am F Dm E', pad: ['rorgan', 0.045], arp: ['harpsi', '0 . 2 . 4 . 3 . 0 . 2 . 4 . 2 .', 0.035], bass: ['R . . . . . R . . . R . . . . .', 0.2],
+      mel: ['lead', 0.06, J(['E5 - - - A5 - - -', 'C6 - - - A5 - - -', 'G5 - - - E5 - C5 -', 'D5 - - - - - - -', 'E5 - - - C6 - B5 -', 'A5 - - - F5 - - -', 'F5 - E5 - D5 - C5 -', 'B4 - - - G#4 - - -'])],
+      mel2: ['flute', 0.035, J(['. . . . E6 - - -', '. . . . F6 - - -', '. . . . G6 - - -', '. . . . G6 - - -', '. . . . A6 - - -', '. . . . F6 - - -', '. . . . D6 - - -', '. . . . E6 - - -'])],
+      drums: ['k . . . . . h . s . . . . . h .', 'k . . . . . h . s . . . k . t .'], dv: 0.42 },
+    // World 8 Furnace Bastion: industrial E minor, hammering toms
+    forge: { bpm: 140, chords: 'Em Em C D Em Em C B', bass: ['R . R R . R R . R . R R . R O .', 0.18], gtr: ['x . x x . x x . x . x x . X - -', 0.13], pad: ['rorgan', 0.025],
+      mel: ['lead', 0.07, J(['E5 - - G5 - - B5 -', 'A5 - G5 - F#5 - E5 -', 'E5 - - G5 - - C6 -', 'B5 - A5 - F#5 - D5 -', 'E5 - G5 - B5 - E6 -', 'D6 - B5 - G5 - E5 -', 'C6 - B5 - A5 - G5 -', 'F#5 - - - D#5 - B4 -'])],
+      drums: ['k t k . s t k . k t k . s t T T', 'k t k . s t k . k t k . s s T T'], dv: 0.58 },
+    // World 9 Tempest Spires: fast B minor gallop, lightning-bright harpsichord
+    tempest: { bpm: 164, chords: 'Bm G D A Bm G Em Fs', bass: ['R . R R R . R R R . R R R . O O', 0.17], gtr: ['x . x x x . x x x . x x x . x x', 0.12], arp: ['harpsi', '0 2 4 2 0 2 4 2 0 2 4 2 3 2 1 2', 0.035],
+      mel: ['lead', 0.07, J(['F#5 - - B5 - - D6 -', 'D6 - C#6 - B5 - G5 -', 'A5 - F#5 - D5 - F#5 -', 'E5 - - - C#5 - - -', 'F#5 - B5 - D6 - F#6 -', 'E6 - D6 - B5 - G5 -', 'G5 - B5 - E6 - D6 -', 'C#6 - - - A#5 - F#5 -'])],
+      drums: ['k . h k s . h k k . h k s . h h', 'k . h k s . h k k . h k s . t T'], dv: 0.55 },
+    // World 10 Hallowed Necropolis: gothic C minor dirge, pipe organ and bells
+    necropolis: { bpm: 100, chords: 'Cm Ab Cm G Fm Ab Cm G', pad: ['rorgan', 0.05], arp: ['harpsi', '0 2 1 2 3 2 1 2 0 2 1 2 4 2 1 2', 0.035], bass: ['R . . . R . . . R . . . R . . .', 0.2], gtr: ['x . . . x . . . x . . . x . . .', 0.08],
+      mel: ['rorgan', 0.065, J(['G4 - - - C5 - Eb5 -', 'Eb5 - - - D5 - C5 -', 'C5 - - - G4 - - -', 'B4 - - - D5 - - -', 'Ab4 - - - C5 - F5 -', 'Eb5 - - - C5 - Ab4 -', 'G4 - C5 - Eb5 - G5 -', 'F5 - - - D5 - B4 -'])],
+      mel2: ['lead', 0.04, J(['. . . . . . . .', 'G5 - - - F5 - Eb5 -', '. . . . . . . .', 'D5 - - - - - - -', '. . . . . . . .', 'Ab5 - - - G5 - F5 -', '. . . . . . . .', 'G5 - - - - - - -'])],
+      drums: ['k . . . s . . . k . k . s . . .'], dv: 0.5 },
+    // the Hollow Night King: everything, as fast as it gets
+    finale: { bpm: 182, chords: 'Cm Cm Ab Bb Cm Cm Ab G', bass: ['R R R R R R R R R R R R O O O O', 0.16], gtr: ['x x . x x . x x x x . x x . X -', 0.14], pad: ['rorgan', 0.035], arp: ['harpsi', '0 2 4 2 0 2 4 2 0 2 4 2 4 3 2 1', 0.03],
+      mel: ['lead', 0.078, J(['C5 - - - G5 - - -', 'C6 - D6 - Eb6 - D6 -', 'C6 - - - Eb6 - - -', 'D6 - Bb5 - F5 - - -', 'G5 - C6 - Eb6 - G6 -', 'F6 - Eb6 - D6 - C6 -', 'Ab5 - C6 - Eb6 - Ab6 -', 'G6 - - - B5 - D6 -'])],
+      drums: ['c+k h k h s h k h k h k h s h k h', 'k h k h s h k h k h k h s h s s'], dv: 0.62 },
     // Emerald Ward (invincible)
     star: { bpm: 184, chords: 'D C G A', bass: ['R R O R R R O R R R O R O R F R', 0.17], gtr: ['x . x x . x x . x . x x . x . .', 0.12], arp: ['harpsi', '0 1 2 3 4 3 2 1 0 1 2 3 4 3 2 1', 0.035],
       mel: ['lead', 0.07, J(['A5 - F#5 - D5 - A5 -', 'G5 - E5 - C5 - G5 -', 'B5 - G5 - D6 - B5 -', 'A5 - C#6 - E6 - - -'])],

@@ -126,7 +126,7 @@ class Game {
       else if (e.k === 'pick' && PHYS.over(p, e)) this.pickup(e);
       else if (e.k === 'firebar' && e.balls && !p.inv) { for (const b of e.balls) if (PHYS.over(this.shrink(p, 2), { x: b.x - 3, y: b.y - 3, w: 6, h: 6 })) { this.hurtPlayer(1, b.x); break; } }
       else if (e.k === 'icicle' && (e.st === 'fall' || e.st === 'shake' || e.st === 'hang') && !p.inv && PHYS.over(this.shrink(p, 2), e)) { this.hurtPlayer(1, e.x + 5); if (e.st === 'fall') { e.st = 'gone'; e.t = 240; this.emit('fx', { k: 'shatter', x: e.x + 5, y: e.y + e.h }); } }
-      else if (e.k === 'spring' && p.vy > 0 && p.y + p.h <= e.y + 7 && p.y + p.h >= e.y - 2 && p.x + p.w > e.x + 1 && p.x < e.x + e.w - 1) { p.vy = this.water ? -4.5 : -8.4; p.onGround = false; p.y = e.y - p.h - 1; e.sq = 10; p.djump = false; p.airDash = false; this.emit('sfx', 'spring'); }
+      else if (e.k === 'spring' && p.vy > 0 && p.y + p.h <= e.y + 7 && p.y + p.h >= e.y - 2 && p.x + p.w > e.x + 1 && p.x < e.x + e.w - 1) { p.vy = this.water ? -4.5 : -8.4; p.bounce = 40; p.onGround = false; p.y = e.y - p.h - 1; e.sq = 10; p.djump = false; p.airDash = false; this.emit('sfx', 'spring'); }
       else if (e.k === 'bolt' && e.st === 'strike' && !p.inv && PHYS.over(this.shrink(p, 2), { x: e.x + 1, y: e.y, w: e.w - 2, h: e.h })) this.hurtPlayer(1, e.x + 7);
       else if (e.k === 'check' && !e.lit && PHYS.over(p, e)) {
         for (const o of this.ents) if (o.k === 'check') o.lit = false;
