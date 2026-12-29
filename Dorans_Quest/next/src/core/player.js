@@ -151,8 +151,8 @@ function setAnim(p) {
   const a = p.anim;
   if (p.dead) { a.key = 'doran_death'; a.i = p.deadT > 20 ? 1 : 0; return; }
   if (p.hurt > 0) { a.key = 'doran_hurt'; a.i = p.hurt > 12 ? 0 : 1; return; }
-  if (p.climb) { a.key = 'doran_jump'; a.i = 1; a.flip = Math.floor(p.climbPh / 8) % 2 === 1; return; }
   a.flip = false;
+  if (p.climb && p.at === 0) { a.key = 'climb'; a.i = Math.floor(p.climbPh / 9) % 2; return; }
   if (p.at > 0) { const H = PL.HITS[p.combo], t = Math.min(0.999, p.at / H.len); a.key = 'doran_attack'; a.i = Math.floor(t * 4); if (p.combo === 1) a.i = [1, 2, 3, 3][a.i]; if (p.combo === 2) a.i = [2, 2, 3, 3][a.i]; return; }
   if (p.dash > 0) { a.key = 'doran_dash'; a.i = p.dash > 6 ? 0 : 1; return; }
   if (!p.onGround) { a.key = 'doran_jump'; a.i = p.vy < -1.5 ? 0 : p.vy < 1.5 ? 1 : 2; return; }
