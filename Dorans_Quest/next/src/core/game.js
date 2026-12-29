@@ -115,7 +115,7 @@ class Game {
       else if (e.k === 'door' && (e.st === 'idle' || e.st === 'shut' && false) && this.state === 'play') {
         const near = p.x + p.w >= e.x - 1 && p.x < e.x && p.y + p.h > e.y && p.y < e.y + e.h;
         const bossAlive = this.boss && this.boss.st !== 'dead' && this.boss.alive !== false;
-        if (near && p.vx > 0 && !bossAlive) { e.st = 'opening'; this.autoWalk = 1; this.emit('sfx', 'pipe'); }
+        if (near && p.vx > 0 && !bossAlive) { e.st = 'opening'; this.autoWalk = 1; this.emit('sfx', 'pipe'); this.emit('door', e); }
       }
     }
     if (this.autoWalk) { const d = this.ents.find(e => e.k === 'door' && (e.st === 'opening' || e.st === 'open')); if (d && d.st === 'opening') { p.vx = 0; p.x = Math.min(p.x, d.x - p.w); } if (!d || p.x > d.x + d.w + 6) this.autoWalk = 0; }
@@ -172,7 +172,7 @@ class Game {
   bossDefeated(e) {
     e.alive = false;
     if (e.k === 'boss') { this.win(); return; }
-    this.emit('sfx', 'clear'); this.emit('toast', `${e.name} defeated!`); this.player.hp = this.player.maxHp;
+    this.emit('bossdown', e); this.emit('sfx', 'clear'); this.emit('toast', `${e.name} defeated!`); this.player.hp = this.player.maxHp;
     this.ents.push({ k: 'pick', p: 'heart', drop: true, x: e.x + e.w / 2, y: e.y, w: 12, h: 12, vx: 0, vy: -3, t: 0, alive: true, src: { tx: -1, ty: -1 } });
   }
   win() { if (this.state === 'clear') return; this.state = 'clear'; this.clearT = 0; this.emit('clear'); this.player.inv = 9999; }

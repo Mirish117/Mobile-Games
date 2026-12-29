@@ -23,11 +23,17 @@ class PlayScene extends Phaser.Scene {
     this.far = this.add.tileSprite(0, 0, 16, 16, 'farM_' + this.kit).setOrigin(0, 0); this.bgLayer.add(this.far);
     this.caveBg = this.add.tileSprite(0, 0, 16, 16, ART2.cave(this, this.kit)).setOrigin(0, 0).setAlpha(0); this.bgLayer.add(this.caveBg);
     this.mid = this.add.tileSprite(0, 0, 16, 16, 'mid_' + this.kit).setOrigin(0, 1); this.bgLayer.add(this.mid);
+    this.mist = this.add.tileSprite(0, 0, 16, 16, 'mist').setOrigin(0, 0).setTint(0x8fb4c0).setAlpha(0.7); this.bgLayer.add(this.mist);
     this.haze = this.add.rectangle(0, 0, 16, 16, 0x0b0a16, 0.18).setOrigin(0, 0); this.bgLayer.add(this.haze);
     this.indoor = lv.sections.map(sc => { let n = 0, s = 0; for (let x = sc.sx0; x <= sc.sx1; x++) { const scr = lv.screens.get(x + ',' + sc.sy); s += 32; n += (scr.rows[0].match(/#/g) || []).length; } return n / s > 0.6; });
 
+    this.indoor = this.indoor;
     // terrain
-    this.tiles = ART2.buildTiles(this, lv, this.kit, this.stageId); this.worldLayer.add(this.tiles);
+    this.tiles = ART2.buildTiles(this, lv, this.kit, this.stageId); this.tiles.setDepth(10); this.worldLayer.add(this.tiles);
+    const indoorAt = (x, y) => { const sc = lv.secAt(x, y); return sc ? this.indoor[sc.id] : false; };
+    for (const d of ART2.buildDeco(this, lv, this.kit, indoorAt)) this.worldLayer.add(d);
+    // ground line per section (most common walkable surface) so the midground scenery stands on it
+    this.groundY = lv.sections.map(sc => { const cnt = {}; for (let tx = sc.sx0 * SW; tx < (sc.sx1 + 1) * SW; tx++) for (let ty = sc.sy * SH + 4; ty < (sc.sy + 1) * SH; ty++) { if (lv.cell(tx, ty) === C.SOLID && lv.cell(tx, ty - 1) !== C.SOLID) { cnt[ty] = (cnt[ty] || 0) + 1; break; } } let best = sc.sy * SH + 12, bn = 0; for (const k in cnt) if (cnt[k] > bn) { bn = cnt[k]; best = +k; } return best * T; });
 
     // sprites
     this.views = new Map(); this.shotViews = new Map();
@@ -46,14 +52,14 @@ class PlayScene extends Phaser.Scene {
     this.pGlint = P('dot', { lifespan: 600, speed: { min: 20, max: 60 }, scale: { start: 0.25, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xfff2c0, 0x9ff0ff], blendMode: 'ADD' });
     this.pFly = P('dot', { lifespan: 4200, frequency: 260, speedX: { min: -8, max: 8 }, speedY: { min: -10, max: 2 }, scale: { start: 0.0, end: 0.0, ease: 'Sine.easeInOut' }, alpha: { start: 0, end: 0 }, tint: 0xffe58a, blendMode: 'ADD' });
     this.pFly.setConfig && 0;
-    this.flies = this.add.particles(0, 0, 'dot', { lifespan: 4000, frequency: 280, speedX: { min: -7, max: 7 }, speedY: { min: -9, max: 3 }, scale: { start: 0.18, end: 0.05 }, alpha: { start: 0.9, end: 0 }, tint: 0xffe58a, blendMode: 'ADD', emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(0, 0, 512, 220) } });
+    this.flies = this.add.particles(0, 0, 'dot', { lifespan: 4000, frequency: 420, speedX: { min: -7, max: 7 }, speedY: { min: -9, max: 3 }, scale: { start: 0.075, end: 0.02 }, alpha: { start: 0.85, end: 0 }, tint: 0xffd76a, blendMode: 'ADD', emitZone: { type: 'random', source: new Phaser.Geom.Rectangle(0, 0, 512, 220) } });
     this.fxLayer.add(this.flies);
 
     this.trauma = 0; this.acc = 0; this.paused = false; this.lastSec = -1; this.bgMode = -1;
     this.scale.on('resize', this.onResize, this); this.onResize();
-    this.events.once('shutdown', () => { this.scale.off('resize', this.onResize, this); });
+    this.events.once('shutdown', () => { this.scale.off('resize', this.onResize, this); AUDIO.setMuffle(false); });
     this.app.onStageStart(this);
-    AUDIO.play(def.song || 'forest');
+    this.visited = new Set(); this.music(true);
     this.syncAll(1);
   }
 
@@ -64,7 +70,7 @@ class PlayScene extends Phaser.Scene {
     this.G.setView(this.viewW);
     const fs = H * 1.12 / 724; this.far.setSize(W, H * 1.12); this.far.setTileScale(fs); this.farScale = fs;
     this.caveBg.setSize(W, H); this.caveBg.setTileScale(H / 240 * 0.25 * 4 / 4);
-    const ms = H * 0.95 / 544; this.mid.setSize(W, H * 0.95); this.mid.setTileScale(ms); this.midScale = ms; this.mid.y = H * 1.04;
+    const ms = H * 0.95 / 544; this.mid.setSize(W, H * 0.95); this.mid.setTileScale(ms); this.midScale = ms; this.midH = H * 0.95; this.mist.setSize(W, H * 0.9); this.mist.setTileScale(1, H * 0.9 / 64);
     this.haze.setSize(W, H);
   }
 
@@ -72,10 +78,34 @@ class PlayScene extends Phaser.Scene {
     if (this.paused) return;
     this.acc += Math.min(delta, 100);
     let n = 0;
-    while (this.acc >= 1000 / 60 && n < 4) { this.G.step(INPUT.frame()); this.acc -= 1000 / 60; n++; this.drain(); }
+    while (this.acc >= 1000 / 60 && n < 4) { this.snap(); this.G.step(INPUT.frame()); this.acc -= 1000 / 60; n++; this.drain(); }
     if (n === 4) this.acc = 0;
+    this.alpha = Math.min(1, this.acc / (1000 / 60));
     this.syncAll(0);
   }
+
+  /* adaptive music: each stage has its own theme that builds in layers as you push toward the boss (calm start →
+     drums → guitars → full band and a faster tempo before the boss door); underground it turns muffled and echoey */
+  music(force) {
+    const G = this.G, sec = G.sec;
+    if (G.state === 'clear' || G.player.dead) return;
+    if (G.boss && G.boss.alive !== false && G.boss.st !== 'dead') { if (force) AUDIO.play(G.boss.k === 'mini' ? 'beast' : 'boss', 3); return; }
+    this.visited.add(sec.id);
+    const route = G.lv.sections.filter(sc => !sc.boss), prog = this.visited.size / Math.max(1, route.length);
+    const preBoss = G.lv.sections.some(sc => sc.boss && sc.sy === sec.sy && Math.abs(sc.x0 - sec.x1) < 1);
+    const lvl = preBoss || prog > 0.8 ? 3 : prog > 0.4 ? 2 : 1;
+    AUDIO.setMuffle(!!this.indoor[sec.id]);
+    AUDIO.play(this.def.song || 'forest', lvl); AUDIO.setLevel(lvl);
+  }
+
+  /* remember where everything was before a step, so frames between steps can be blended (no judder) */
+  snap() {
+    const G = this.G, p = G.player; p._px = p.x; p._py = p.y; G.cam._px = G.cam.x; G.cam._py = G.cam.y;
+    for (const e of G.ents) { e._px = e.x; e._py = e.y; } for (const s of G.shots) { s._px = s.x; s._py = s.y; }
+  }
+  /* interpolated position of a model object */
+  ix(o) { if (o._px == null || Math.abs(o.x - o._px) > 40) return o.x; return o._px + (o.x - o._px) * this.alpha; }
+  iy(o) { if (o._py == null || Math.abs(o.y - o._py) > 40) return o.y; return o._py + (o.y - o._py) * this.alpha; }
 
   /* ── model events → sound, particles, HUD ── */
   drain() {
@@ -88,10 +118,12 @@ class PlayScene extends Phaser.Scene {
         case 'fx': this.fx(a); break;
         case 'toast': this.app.toast(a); break;
         case 'hurt': this.app.flash('red'); break;
-        case 'boss': this.app.bossIntro(a); AUDIO.play('boss'); break;
+        case 'boss': this.app.bossIntro(a); AUDIO.play(a.k === 'mini' ? 'beast' : 'boss', 3); AUDIO.setMuffle(false); break;
+        case 'bossdown': this.time.delayedCall(1500, () => this.music(true)); break;
+        case 'door': AUDIO.stop(); break;
         case 'clear': AUDIO.play('clear'); this.time.delayedCall(2600, () => this.app.stageClear(this)); break;
         case 'death': AUDIO.stop && AUDIO.stop(); break;
-        case 'respawn': AUDIO.play(this.G.boss ? 'boss' : this.def.song); this.app.hideBoss(); break;
+        case 'respawn': this.app.hideBoss(); this.music(true); break;
         case 'over': this.time.delayedCall(400, () => this.app.gameOver(this)); break;
         case 'yoku': AUDIO.sfx('select'); break;
         case 'trans': break;
@@ -127,16 +159,23 @@ class PlayScene extends Phaser.Scene {
     // camera (+ trauma shake)
     this.trauma = Math.max(0, this.trauma - 0.025);
     const s = this.trauma * this.trauma, sx = s * 6 * (Math.sin(f * 1.7) + Math.sin(f * 3.1) * 0.5), sy = s * 5 * Math.cos(f * 2.3);
-    this.worldCam.centerOn(G.cam.x + this.viewW / 2 + sx, G.cam.y + VIEW_H / 2 + sy);
+    if (this.alpha == null) this.alpha = 1;
+    const camX = this.ix(G.cam), camY = this.iy(G.cam), z0 = this.zoom;
+    const ccx = Math.round((camX + this.viewW / 2 + sx) * z0) / z0, ccy = Math.round((camY + VIEW_H / 2 + sy) * z0) / z0;
+    this.worldCam.centerOn(ccx, ccy);
     // backdrop parallax
     const z = this.zoom;
-    this.far.tilePositionX = G.cam.x * z * 0.12 / this.farScale;
-    this.far.y = -(G.cam.y / Math.max(1, G.lv.H - VIEW_H)) * this.scale.height * 0.12;
-    this.mid.tilePositionX = G.cam.x * z * 0.4 / this.midScale;
-    this.caveBg.tilePositionX = G.cam.x * z * 0.5 / this.caveBg.tileScaleX; this.caveBg.tilePositionY = G.cam.y * z * 0.5 / this.caveBg.tileScaleY;
+    this.far.tilePositionX = camX * z * 0.12 / this.farScale;
+    this.far.y = -(camY / Math.max(1, G.lv.H - VIEW_H)) * this.scale.height * 0.12;
+    this.mid.tilePositionX = camX * z * 0.4 / this.midScale;
+    // midground props stand on the section's ground line (their feet tuck behind the terrain), with mist at their base
+    const gy = this.groundY[G.sec.id], base = (gy + 6 - camY) * z;
+    this.mid.y = base + this.midH * 0.15; this.mist.y = base - this.scale.height * 0.07; this.mist.tilePositionX = camX * z * 0.4;
+    this.caveBg.tilePositionX = camX * z * 0.5 / this.caveBg.tileScaleX; this.caveBg.tilePositionY = camY * z * 0.5 / this.caveBg.tileScaleY;
     const secId = G.sec.id, ind = this.indoor[secId] ? 1 : 0;
-    if (ind !== this.bgMode) { this.bgMode = ind; this.tweens.add({ targets: this.caveBg, alpha: ind, duration: first ? 0 : 500 }); this.tweens.add({ targets: [this.mid], alpha: ind ? 0 : 1, duration: first ? 0 : 500 }); this.flies.setAlpha(ind ? 0.4 : 1); this.tweens.add({ targets: this.lamp, alpha: ind ? 0.3 : 0, duration: first ? 0 : 500 }); }
-    this.flies.setPosition(G.cam.x, G.cam.y + 10); this.flies.emitZones && 0;
+    if (secId !== this.lastSec && G.state !== 'trans') { this.lastSec = secId; if (!first) this.music(false); }
+    if (ind !== this.bgMode) { this.bgMode = ind; this.tweens.add({ targets: this.caveBg, alpha: ind, duration: first ? 0 : 500 }); this.tweens.add({ targets: this.mid, alpha: ind ? 0 : 1, duration: first ? 0 : 500 }); this.tweens.add({ targets: this.mist, alpha: ind ? 0 : 0.7, duration: first ? 0 : 500 }); this.flies.setAlpha(ind ? 0.4 : 1); this.tweens.add({ targets: this.lamp, alpha: ind ? 0.3 : 0, duration: first ? 0 : 500 }); }
+    this.flies.setPosition(camX, camY + 10); this.flies.emitZones && 0;
 
     // player
     const a = p.anim, fr = ART2.frame(a.key, a.i);
@@ -145,23 +184,23 @@ class PlayScene extends Phaser.Scene {
       let sxq = 1, syq = 1; if (p.landT > 0) { const u = p.landT / 6; sxq = 1 + 0.14 * u; syq = 1 - 0.14 * u; } else if (!p.onGround && p.vy < -3) { sxq = 0.92; syq = 1.08; }
       pl.setScale(DK * sxq, DK * syq);
       pl.setFlipX((p.face < 0) !== !!a.flip);
-      pl.setPosition(p.x + p.w / 2, p.y + p.h + 1);
+      const pxI = this.ix(p), pyI = this.iy(p); pl.setPosition(pxI + p.w / 2, pyI + p.h + 1);
       pl.setAlpha(p.inv > 0 && !p.dead && (f >> 2) % 2 ? 0.35 : p.dead && p.deadT > 2 ? 0 : 1);
       pl.setVisible(!(p.dead && p.deadT > 2));
-      this.shadow.setPosition(p.x + p.w / 2, p.y + p.h + 1).setVisible(p.onGround && !p.dead);
-      this.lamp.setPosition(p.x + p.w / 2, p.y + p.h / 2).setScale(0.9 + 0.03 * Math.sin(f * 0.07)).setVisible(!p.dead);
+      this.shadow.setPosition(pxI + p.w / 2, pyI + p.h + 1).setVisible(p.onGround && !p.dead);
+      this.lamp.setPosition(pxI + p.w / 2, pyI + p.h / 2).setScale(0.9 + 0.03 * Math.sin(f * 0.07)).setVisible(!p.dead);
     }
     // sword slash
     const sb = swordBox(p);
     if (p.at > 0 && !p.dead) {
       const H = PL.HITS[p.combo], u = p.at / H.len, key = p.combo === 2 ? 'slash2' : 'slash', sf = ART2.frame(key, 0);
       this.slash.setFrame(sf.name).setVisible(p.at >= H.a0 - 1 && p.at <= H.a1 + 3).setFlipX(p.face < 0).setFlipY(p.combo === 1);
-      this.slash.setPosition(p.x + p.w / 2 + p.face * (H.reach * 0.55), p.y + p.h * 0.45).setScale(DK * (p.combo === 2 ? 1.25 : 1.05)).setAlpha(1 - Math.max(0, (p.at - H.a1) / 4));
+      this.slash.setPosition(this.ix(p) + p.w / 2 + p.face * (H.reach * 0.55), this.iy(p) + p.h * 0.45).setScale(DK * (p.combo === 2 ? 1.25 : 1.05)).setAlpha(1 - Math.max(0, (p.at - H.a1) / 4));
     } else this.slash.setVisible(false);
     // charge glow
     if (p.charge > 8 && !p.dead) {
       const full = p.charge >= PL.CHARGE, u = Math.min(1, p.charge / PL.CHARGE);
-      this.charge.setVisible(true).setPosition(p.x + p.w / 2 + p.face * 8, p.y + 8).setScale((0.08 + 0.12 * u) * (full ? 1 + 0.15 * Math.sin(f * 0.5) : 1)).setTint(full ? 0xffd36a : 0x9fd8ff).setAlpha(full ? 0.95 : 0.6);
+      this.charge.setVisible(true).setPosition(this.ix(p) + p.w / 2 + p.face * 8, this.iy(p) + 8).setScale((0.08 + 0.12 * u) * (full ? 1 + 0.15 * Math.sin(f * 0.5) : 1)).setTint(full ? 0xffd36a : 0x9fd8ff).setAlpha(full ? 0.95 : 0.6);
       if (full && !this.wasFull) AUDIO.sfx('power');
       this.wasFull = full; document.getElementById('bAtk').classList.toggle('charged', full);
     } else { this.charge.setVisible(false); if (this.wasFull) document.getElementById('bAtk').classList.remove('charged'); this.wasFull = false; }
@@ -178,6 +217,10 @@ class PlayScene extends Phaser.Scene {
 
   view(e, make) { let v = this.views.get(e); if (!v) { v = make(); this.worldLayer.add(v); this.views.set(e, v); } return v; }
   drawEnt(e, f) {
+    const rx = e.x, ry = e.y; e.x = this.ix(e); e.y = this.iy(e);
+    try { this.drawEnt2(e, f); } finally { e.x = rx; e.y = ry; }
+  }
+  drawEnt2(e, f) {
     switch (e.k) {
       case 'foe': {
         const F = FOE[e.foe], v = this.view(e, () => this.add.image(0, 0, 'spr', F.art + '#0').setDepth(40));
@@ -302,6 +345,10 @@ class PlayScene extends Phaser.Scene {
   }
 
   drawShot(s, f) {
+    const rx = s.x, ry = s.y; s.x = this.ix(s); s.y = this.iy(s);
+    try { this.drawShot2(s, f); } finally { s.x = rx; s.y = ry; }
+  }
+  drawShot2(s, f) {
     let v = this.shotViews.get(s);
     if (!v) {
       if (s.kind === 'arrow') { v = this.add.image(0, 0, 'spr', 'arrow#0'); const fr = ATLAS.arrow[0]; v.setScale(14 / fr[2]); }
