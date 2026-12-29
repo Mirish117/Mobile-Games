@@ -178,15 +178,15 @@ class PlayScene extends Phaser.Scene {
     this.flies.setPosition(camX, camY + 10); this.flies.emitZones && 0;
 
     // player
-    const a = p.anim, climbing = a.key === 'climb', fr = climbing ? { f: [0, 0, 72, 100, 36] } : ART2.frame(a.key, a.i);
+    const a = p.anim, climbing = a.key === 'climb', fr = climbing ? { f: [0, 0, 120, 205, 60] } : ART2.frame(a.key, a.i);
     if (fr) {
       const pl = this.player;
-      if (climbing) { if (pl.texture.key !== 'climb' + a.i) pl.setTexture('climb' + a.i); pl.setOrigin(0.5, 0.97); }
+      if (climbing) { if (pl.texture.key !== 'climb') pl.setTexture('climb', a.i); else pl.setFrame(a.i); pl.setOrigin(0.5, 0.99); }
       else { if (pl.texture.key !== 'spr') pl.setTexture('spr', fr.name); else pl.setFrame(fr.name); pl.setOrigin(fr.f[4] / fr.f[2], 1); }
       let sxq = 1, syq = 1; if (p.landT > 0) { const u = p.landT / 6; sxq = 1 + 0.14 * u; syq = 1 - 0.14 * u; } else if (!p.onGround && p.vy < -3) { sxq = 0.92; syq = 1.08; }
-      pl.setScale(DK * sxq, DK * syq);
+      const ds = climbing ? 27 / 182 : DK; pl.setScale(ds * sxq, ds * syq);
       pl.setFlipX(climbing ? false : (p.face < 0) !== !!a.flip);
-      const pxI = this.ix(p), pyI = this.iy(p); pl.setPosition(pxI + p.w / 2, pyI + p.h + 1 + (climbing ? Math.sin(p.climbPh * 0.35) * 0.5 : 0));
+      const pxI = this.ix(p), pyI = this.iy(p); pl.setPosition(pxI + p.w / 2, pyI + p.h + 2);
       pl.setAlpha(p.inv > 0 && !p.dead && (f >> 2) % 2 ? 0.35 : p.dead && p.deadT > 2 ? 0 : 1);
       pl.setVisible(!(p.dead && p.deadT > 2));
       this.shadow.setPosition(pxI + p.w / 2, pyI + p.h + 1).setVisible(p.onGround && !p.dead);
