@@ -5,12 +5,12 @@ const DK = 28 / 89; // world units per sprite-sheet pixel (Doran's idle frame is
 const ART2 = {
   registerAtlas(scene) {
     const tex = scene.textures.get('spr');
-    for (const k in ATLAS) ATLAS[k].forEach((f, i) => tex.add(k + '#' + i, 0, f[0], f[1], f[2], f[3]));
+    for (const k in ATLAS) ATLAS[k].forEach((f, i) => { if (f[5] !== 1) tex.add(k + '#' + i, 0, f[0], f[1], f[2], f[3]); }); // sheet-2 frames live on spr2
     if (scene.textures.exists('spr2')) { const t2 = scene.textures.get('spr2'); for (const k in ATLAS2) ATLAS2[k].forEach((f, i) => t2.add(k + '#' + i, 0, f[0], f[1], f[2], f[3])); }
     const bt = scene.textures.get('bosses');
     for (const b in BOSS_RIG) for (const n in BOSS_RIG[b].parts) { const s = BOSS_RIG[b].parts[n].src; bt.add(b + ':' + n, 0, s[0], s[1], s[2], s[3]); }
   },
-  frame(key, i) { let a = ATLAS[key], tex = 'spr'; if (!a && typeof ATLAS2 !== 'undefined') { a = ATLAS2[key]; tex = 'spr2'; } if (!a) return null; const n = Math.max(0, Math.min(a.length - 1, i | 0)); return { name: key + '#' + n, f: a[n], tex }; },
+  frame(key, i) { const a = ATLAS[key] || (typeof ATLAS2 !== 'undefined' && ATLAS2[key]); if (!a) return null; const n = Math.max(0, Math.min(a.length - 1, i | 0)), f = a[n]; return { name: key + '#' + n, f, tex: f[5] === 1 ? 'spr2' : 'spr' }; },
   canvas(scene, key, w, h, draw) { if (scene.textures.exists(key)) return; const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); scene.textures.addCanvas(key, c); },
 
   makeFx(scene) {
