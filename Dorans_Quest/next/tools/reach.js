@@ -8,7 +8,7 @@ function mk() {
   const g = new K.Game(def, { lives: 99 });
   return g;
 }
-function strip(g) { g.ents = g.ents.filter(e => !(e.k === 'foe' || e.k === 'mini' || e.k === 'boss')); g.boss = null; if (g.state === 'intro') g.state = 'play'; }
+function strip(g) { g.ents = g.ents.filter(e => !(e.k === 'foe' || e.k === 'mini' || e.k === 'boss' || e.k === 'crusher' || e.k === 'firebar' || e.k === 'icicle' || e.k === 'bolt')); g.boss = null; if (g.state === 'intro') g.state = 'play'; }
 function clone(g) {
   const c = Object.create(Object.getPrototypeOf(g));
   Object.assign(c, g);
@@ -60,8 +60,9 @@ function stepG(g, I) { g.step(I); g.events.length = 0; if (g.state === 'intro' |
 const yoku = def.screens.some(s => s.rows.some(r => /[123]/.test(r)));
 const plats = def.screens.some(s => s.rows.some(r => /[mn]/.test(r)));
 const secTimed = {}; for (const e of K.parseStage(def).ents) { if ('123'.includes(e.ch)) secTimed[e.sec] = 1; if ('mn'.includes(e.ch)) secTimed[e.sec] = secTimed[e.sec] || 2; }
-const key = g => { const p = g.player, tm = secTimed[g.sec.id]; return [g.sec.id, Math.round(p.x / 5), Math.round(p.y / 5), p.climb ? 1 : 0, tm === 1 ? Math.floor((g.frame % 180) / 20) : tm === 2 ? Math.floor(g.frame % 400 / 40) : 0].join(','); };
+const key = g => { const p = g.player, tm = secTimed[g.sec.id]; return [g.sec.id, Math.round(p.x / 5), Math.round(p.y / 5), p.climb ? 1 : 0, tm === 1 ? Math.floor((g.frame % 180) / 20) : tm === 2 ? Math.floor(g.frame % 400 / 40) : tm === 3 ? Math.floor(g.frame % 600 / 40) : 0].join(','); };
 const g0 = mk(); strip(g0);
+if (process.env.START) { const [sx, sy, col, row] = process.env.START.split(',').map(Number); const p = g0.player; p.x = sx * 512 + col * 16 + 2; p.y = sy * 240 + row * 16 - p.h; g0.enterSection(g0.lv.secAt(p.x + 6, p.y + 12), true); strip(g0); g0.snapCam(); }
 const seen = new Set([key(g0)]), Q = [g0];
 let clear = false, runes = [0, 0, 0], bossRoom = false, sims = 0, bestX = 0;
 while (Q.length && seen.size < maxStates) {

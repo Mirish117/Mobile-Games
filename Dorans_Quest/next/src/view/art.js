@@ -6,10 +6,11 @@ const ART2 = {
   registerAtlas(scene) {
     const tex = scene.textures.get('spr');
     for (const k in ATLAS) ATLAS[k].forEach((f, i) => tex.add(k + '#' + i, 0, f[0], f[1], f[2], f[3]));
+    if (scene.textures.exists('spr2')) { const t2 = scene.textures.get('spr2'); for (const k in ATLAS2) ATLAS2[k].forEach((f, i) => t2.add(k + '#' + i, 0, f[0], f[1], f[2], f[3])); }
     const bt = scene.textures.get('bosses');
     for (const b in BOSS_RIG) for (const n in BOSS_RIG[b].parts) { const s = BOSS_RIG[b].parts[n].src; bt.add(b + ':' + n, 0, s[0], s[1], s[2], s[3]); }
   },
-  frame(key, i) { const a = ATLAS[key]; if (!a) return null; const n = Math.max(0, Math.min(a.length - 1, i | 0)); return { name: key + '#' + n, f: a[n] }; },
+  frame(key, i) { let a = ATLAS[key], tex = 'spr'; if (!a && typeof ATLAS2 !== 'undefined') { a = ATLAS2[key]; tex = 'spr2'; } if (!a) return null; const n = Math.max(0, Math.min(a.length - 1, i | 0)); return { name: key + '#' + n, f: a[n], tex }; },
   canvas(scene, key, w, h, draw) { if (scene.textures.exists(key)) return; const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); scene.textures.addCanvas(key, c); },
 
   makeFx(scene) {
@@ -50,6 +51,15 @@ const ART2 = {
       }
       g.fillStyle = 'rgba(70,110,50,0.7)'; for (const [x, y] of [[16, 9], [41, 11]]) { g.beginPath(); g.ellipse(x, y, 3, 1.5, 0.4, 0, Math.PI * 2); g.fill(); } });
     C2('mist', 64, 64, (g) => { const r = g.createLinearGradient(0, 0, 0, 64); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.12, 'rgba(255,255,255,0.45)'); r.addColorStop(0.3, 'rgba(255,255,255,0.92)'); r.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+    C2('crusher', 128, 128, (g) => { const r = g.createLinearGradient(0, 0, 0, 128); r.addColorStop(0, '#8a8478'); r.addColorStop(1, '#4e4a44'); g.fillStyle = r; g.fillRect(4, 0, 120, 104);
+      g.strokeStyle = '#2a2622'; g.lineWidth = 6; g.strokeRect(4, 0, 120, 104); g.strokeStyle = 'rgba(255,255,255,0.2)'; g.lineWidth = 3; g.beginPath(); g.moveTo(10, 98); g.lineTo(10, 6); g.lineTo(118, 6); g.stroke();
+      g.fillStyle = '#3a3630'; for (const [x, y] of [[30, 30], [98, 30], [30, 74], [98, 74]]) { g.beginPath(); g.arc(x, y, 7, 0, 7); g.fill(); }
+      g.fillStyle = '#6a2a1a'; g.globalAlpha = 0.7; g.beginPath(); g.moveTo(52, 40); g.lineTo(76, 40); g.lineTo(64, 64); g.closePath(); g.fill(); g.globalAlpha = 1;
+      g.fillStyle = '#c8ccd4'; for (let x = 4; x < 124; x += 15) { g.beginPath(); g.moveTo(x, 104); g.lineTo(x + 15, 104); g.lineTo(x + 7.5, 126); g.closePath(); g.fill(); } g.strokeStyle = '#555a66'; g.lineWidth = 2; for (let x = 4; x < 124; x += 15) { g.beginPath(); g.moveTo(x, 104); g.lineTo(x + 7.5, 126); g.lineTo(x + 15, 104); g.stroke(); } });
+    C2('icicle', 32, 64, (g) => { const r = g.createLinearGradient(0, 0, 32, 0); r.addColorStop(0, '#9fd8f0'); r.addColorStop(0.5, '#f0fcff'); r.addColorStop(1, '#6fb8dc'); g.fillStyle = r; g.beginPath(); g.moveTo(2, 0); g.lineTo(30, 0); g.lineTo(16, 64); g.closePath(); g.fill(); g.strokeStyle = 'rgba(40,90,130,0.7)'; g.lineWidth = 2; g.stroke(); });
+    C2('bubble', 32, 32, (g) => { g.strokeStyle = 'rgba(220,250,255,0.9)'; g.lineWidth = 2.5; g.beginPath(); g.arc(16, 16, 12, 0, 7); g.stroke(); g.fillStyle = 'rgba(160,230,255,0.25)'; g.fill(); g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.ellipse(11, 10, 4, 2.5, -0.6, 0, 7); g.fill(); });
+    C2('streak', 64, 8, (g) => { const r = g.createLinearGradient(0, 0, 64, 0); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.5, 'rgba(255,255,255,0.85)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 3, 64, 2); });
+    C2('dark', 256, 256, (g) => { const r = g.createRadialGradient(128, 128, 18, 128, 128, 128); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(0.55, 'rgba(0,0,0,0.35)'); r.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
     C2('bar', 8, 8, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 8, 8); });
   },
 
@@ -107,7 +117,7 @@ const ART2 = {
   /* ── terrain ── */
   buildTiles(scene, lv, kit, id) {
     const kt = scene.textures.get('kt_' + kit).getSourceImage(), spr = scene.textures.get('spr').getSourceImage();
-    const solid = c => c === C.SOLID || c === C.VOID;
+    const solid = c => c === C.SOLID || c === C.VOID || c === C.ICE || c === C.CONVL || c === C.CONVR;
     const keys = new Map(), list = [], data = [];
     const add = (k, draw) => { if (!keys.has(k)) { keys.set(k, list.length); list.push(draw); } return keys.get(k); };
     for (let ty = 0; ty < lv.GH; ty++) {
@@ -125,6 +135,14 @@ const ART2 = {
         } else if (c === C.LADDER) {
           const bg = solid(lv.cell(tx - 1, ty)) && solid(lv.cell(tx + 1, ty));
           idx = add(`L${+bg}`, g => this.ladder(g, kt, bg, kit));
+        } else if (c === C.LIQUID) {
+          const top = lv.cell(tx, ty - 1) !== C.LIQUID;
+          idx = add(`~${+top}`, g => this.liquid(g, top, kit));
+        } else if (c === C.ICE) {
+          const top = !solid(lv.cell(tx, ty - 1)) && lv.cell(tx, ty - 1) !== C.ICE;
+          idx = add(`I${+top}`, g => this.ice(g, kt, top));
+        } else if (c === C.CONVL || c === C.CONVR) {
+          idx = add(`c${c}`, g => this.belt(g, c === C.CONVR));
         } else if (c === C.SPIKE) {
           const ceil = solid(lv.cell(tx, ty - 1)) && !solid(lv.cell(tx, ty + 1));
           idx = add(`^${+ceil}`, g => this.spikes(g, spr, ceil, kit));
@@ -169,6 +187,22 @@ const ART2 = {
     else g.drawImage(spr, sx + w * 0.3, sy, w * 0.4, h, 0, 0, 64, H);
     g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, H, 64, 4);
   },
+  liquid(g, top, kit) {
+    const col = { forest: ['#3fa0e0', '#9fdcff'], venom: ['#5fd02a', '#c8ff70'], ember: ['#ff6a1f', '#ffd447'], iron: ['#ff7a20', '#ffe070'] }[kit] || ['#3f88c8', '#a8d8ff'];
+    const r = g.createLinearGradient(0, 0, 0, 64); r.addColorStop(0, col[0]); r.addColorStop(1, 'rgba(20,10,10,0.9)'); g.fillStyle = r; g.fillRect(0, top ? 10 : 0, 64, 64);
+    if (top) { g.fillStyle = col[1]; for (let x = 0; x < 64; x += 16) { g.beginPath(); g.ellipse(x + 8, 11, 9, 4, 0, 0, 7); g.fill(); } }
+    g.fillStyle = 'rgba(255,255,255,0.12)'; g.fillRect(6, 24, 10, 3); g.fillRect(36, 44, 14, 3);
+  },
+  ice(g, kt, top) {
+    g.drawImage(kt, 192, 0, 64, 64, 0, 0, 64, 64); g.fillStyle = 'rgba(190,235,255,0.55)'; g.fillRect(0, 0, 64, 64);
+    if (top) { const r = g.createLinearGradient(0, 0, 0, 18); r.addColorStop(0, '#f4fdff'); r.addColorStop(1, '#a8dcf4'); g.fillStyle = r; g.fillRect(0, 0, 64, 16); g.fillStyle = 'rgba(255,255,255,0.8)'; g.fillRect(6, 3, 20, 3); g.fillRect(38, 5, 12, 2); }
+    g.strokeStyle = 'rgba(255,255,255,0.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(12, 30); g.lineTo(26, 50); g.moveTo(44, 24); g.lineTo(52, 40); g.stroke();
+  },
+  belt(g, right) {
+    g.fillStyle = '#3a3640'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#5a5662'; g.fillRect(0, 0, 64, 14); g.fillStyle = '#26232a'; g.fillRect(0, 50, 64, 14);
+    g.fillStyle = '#e0a640'; for (let x = 4; x < 64; x += 20) { g.beginPath(); if (right) { g.moveTo(x, 20); g.lineTo(x + 12, 32); g.lineTo(x, 44); } else { g.moveTo(x + 12, 20); g.lineTo(x, 32); g.lineTo(x + 12, 44); } g.closePath(); g.fill(); }
+    g.fillStyle = '#8a8690'; for (let x = 8; x < 64; x += 16) { g.beginPath(); g.arc(x, 7, 3, 0, 7); g.fill(); }
+  },
   ladder(g, kt, bg, kit) {
     if (bg) { g.drawImage(kt, 192, 0, 64, 64, 0, 0, 64, 64); g.fillStyle = 'rgba(6,4,12,0.62)'; g.fillRect(0, 0, 64, 64); }
     const rail = (x) => { const r = g.createLinearGradient(x, 0, x + 9, 0); r.addColorStop(0, '#4a2e16'); r.addColorStop(0.5, '#9a6a3a'); r.addColorStop(1, '#3a2410'); g.fillStyle = r; g.fillRect(x, 0, 9, 64); };
@@ -185,7 +219,7 @@ const ART2 = {
   /* supports so nothing floats: posts down to the ground (or vines/chains from above) under beams, hanging roots
      under earth ledges with open air below */
   buildDeco(scene, lv, kit, indoorAt) {
-    const out = [], solid = c => c === C.SOLID || c === C.VOID, add = o => { out.push(o); return o; };
+    const out = [], solid = c => c === C.SOLID || c === C.VOID || c === C.ICE || c === C.CONVL || c === C.CONVR, add = o => { out.push(o); return o; };
     const isOne = (x, y) => lv.cell(x, y) === C.ONEWAY;
     const ground = (x, y, n) => { for (let k = 1; k <= n; k++) { const c = lv.cell(x, y + k); if (solid(c) || c === C.ONEWAY) return y + k; if (lv.cell(x, y + k) === C.SPIKE) return y + k; } return -1; };
     const ceil = (x, y, n) => { for (let k = 1; k <= n; k++) { if (y - k < 0) return -1; if (solid(lv.cell(x, y - k))) return y - k; } return -1; };

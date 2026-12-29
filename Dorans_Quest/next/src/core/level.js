@@ -4,8 +4,8 @@
    form one horizontal "section" the camera scrolls through; a screen with no row-mates is its own section, so
    vertical shafts lock the camera screen by screen and slide on transitions. Pure logic: no Phaser here. */
 const T = 16, SW = 32, SH = 15, SCR_W = SW * T, SCR_H = SH * T;
-const C = { EMPTY: 0, SOLID: 1, ONEWAY: 2, LADDER: 3, SPIKE: 4, VOID: 9 };
-const TILE_OF = { '#': C.SOLID, '=': C.ONEWAY, H: C.LADDER, '^': C.SPIKE, v: C.SPIKE };
+const C = { EMPTY: 0, SOLID: 1, ONEWAY: 2, LADDER: 3, SPIKE: 4, LIQUID: 5, ICE: 6, CONVL: 7, CONVR: 8, VOID: 9 };
+const TILE_OF = { '#': C.SOLID, '=': C.ONEWAY, H: C.LADDER, '^': C.SPIKE, v: C.SPIKE, '~': C.LIQUID, I: C.ICE, '<': C.CONVL, '>': C.CONVR };
 
 function parseStage(def) {
   const screens = new Map(); let maxSx = 0, maxSy = 0;
@@ -38,7 +38,7 @@ function parseStage(def) {
       const s = scr(sx, sy);
       if (!s) { cur = null; continue; }
       if (!cur || s.newSec) { cur = { id: sections.length, sy, sx0: sx, sx1: sx, boss: false }; sections.push(cur); }
-      cur.sx1 = sx; if (s.boss) cur.boss = s.boss; secOf.set(sx + ',' + sy, cur.id);
+      cur.sx1 = sx; if (s.boss) cur.boss = s.boss; for (const k of ['wind', 'dark', 'rise']) if (s[k] != null) cur[k] = s[k]; secOf.set(sx + ',' + sy, cur.id);
     }
   }
   for (const sc of sections) { sc.x0 = sc.sx0 * SCR_W; sc.x1 = (sc.sx1 + 1) * SCR_W; sc.y0 = sc.sy * SCR_H; sc.y1 = sc.y0 + SCR_H; }

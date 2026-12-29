@@ -1,7 +1,7 @@
 'use strict';
 /* App shell: boots Phaser at the device's pixel density, loads art, runs the HTML menus (title, stage select,
    pause, results), the HUD and the save file. */
-const BUILD_NEXT = 2;
+const BUILD_NEXT = 3;
 const SAVE_KEY_NEXT = 'dq_next_v1';
 const $ = id => document.getElementById(id);
 const HEART_SVG = '<svg viewBox="0 0 20 18"><path d="M10 17 C2 11 0 7 3 3.5 C5.5 1 8.5 2 10 4.5 C11.5 2 14.5 1 17 3.5 C20 7 18 11 10 17Z" fill="#ff4a5a" stroke="#4a0a14" stroke-width="1.4"/><ellipse cx="6.5" cy="6" rx="2" ry="1.2" fill="rgba(255,255,255,0.6)" transform="rotate(-35 6.5 6)"/></svg>';
@@ -12,6 +12,7 @@ class BootScene extends Phaser.Scene {
     const A = '../assets/';
     this.load.image('spr', A + 'sprites.png');
     this.load.image('bosses', A + 'bosses.png');
+    this.load.image('spr2', A + 'sprites2.png');
     this.load.spritesheet('climb', A + 'doran_climb.png', { frameWidth: 120, frameHeight: 205 });
     for (const k of ['forest']) { this.load.image('far_' + k, A + `kit/${k}/far.jpg`); this.load.image('mid_' + k, A + `kit/${k}/mid.webp`); this.load.image('kt_' + k, A + `kit/${k}/tiles.png`); }
     this.load.on('progress', v => { $('loadTxt').textContent = `Loading… ${Math.round(v * 100)}%`; });
@@ -54,9 +55,10 @@ const APP = {
   ready() { $('loading').classList.add('hidden'); this.showTitle(); },
 
   load() { try { const d = JSON.parse(localStorage.getItem(SAVE_KEY_NEXT)); if (d) return Object.assign(this.defSave(), d); } catch (e) { } return this.defSave(); },
-  defSave() { return { cleared: {}, runes: {}, best: {}, coins: 0, sfx: true, music: true }; },
+  defSave() { return { cleared: {}, runes: {}, best: {}, coins: 0, arcane: 0, world: 1, sfx: true, music: true }; },
   persist() { try { localStorage.setItem(SAVE_KEY_NEXT, JSON.stringify(this.save)); } catch (e) { } },
-  runeCount() { let n = 0; for (const k in this.save.runes) n += this.save.runes[k].filter(Boolean).length; return n; },
+  runeCount(w) { let n = 0; for (const k in this.save.runes) if (!w || k.startsWith(w + '-')) n += this.save.runes[k].filter(Boolean).length; return n; },
+  worldOpen(n) { if (n <= 1) return true; const prev = WORLDS[n - 2]; return prev.stages.length > 0 && !!this.save.cleared[prev.stages[prev.stages.length - 1]]; },
 
   /* ── screens ── */
   showTitle() {
@@ -68,44 +70,50 @@ const APP = {
       <img class="thero" src="../assets/hero_hd.webp" alt=""><div class="tshade"></div>
       <div class="tcol">
         <div class="logo"><div class="l0">— Doran's Quest —</div><div class="l2">DORAN</div><div class="lrule"><span></span>✦<span></span></div><div class="l3">The Sunlantern Saga</div></div>
-        <span class="badge">NEW ENGINE · WORLD 1 PREVIEW</span>
+        <span class="badge">NEW ENGINE PREVIEW</span>
         <div class="tbtns"><button class="btn gold" data-act="select">▶ ${started ? 'Continue' : 'Begin the Quest'}</button></div>
         <div class="topts"><button class="btn" data-act="sfx">${s.sfx ? '🔊' : '🔇'} Sound</button><button class="btn" data-act="music">${s.music ? '🎵' : '🚫'} Music</button><button class="btn" data-act="old">◀ Current game</button></div>
       </div><div class="ver">engine preview ${BUILD_NEXT}</div></div>`;
     this.hideHud();
   },
-  showSelect() {
+  showSelect(wn) {
     this.stopStage(); AUDIO.play('map');
-    const s = this.save, cards = WORLD1.stages.map((id, i) => {
-      const d = STAGES[id], open = true, r = s.runes[id] || [];
-      const pos = [20, 50, 80][i];
-      return `<button class="st ${open ? '' : 'locked'}" ${open ? `data-act="play" data-arg="${id}"` : ''}>
-        <div class="pic" style="background-image:url(../assets/kit/forest/far.jpg);background-position:${pos}% ${i === 1 ? 20 : 60}%"><i>${id}</i>${s.cleared[id] ? '<em>✓ Cleared</em>' : ''}</div>
-        <div class="tx"><b>${d.name}</b><small>${open ? (i === 2 ? 'Boss: The Warlord' : i === 1 ? 'Mini-boss: Thornback Boar' : 'The forest path') : '🔒 Clear the stage before'}</small>
+    const s = this.save; wn = wn || s.world || 1; if (!this.worldOpen(wn)) wn = 1; s.world = wn;
+    const W = WORLDS[wn - 1], kit = W.kit;
+    const tabs = WORLDS.map(w => { const open = this.worldOpen(w.n) && w.stages.length; return `<button class="wt ${w.n === wn ? 'on' : ''} ${open ? '' : 'locked'}" ${open ? `data-act="world" data-arg="${w.n}"` : ''}>${open ? w.n : '🔒'}</button>`; }).join('');
+    const cards = W.stages.length ? W.stages.map((id, i) => {
+      const d = STAGES[id], r = s.runes[id] || [];
+      return `<button class="st" data-act="play" data-arg="${id}">
+        <div class="pic" style="background-image:url(../assets/kit/${kit}/far.jpg);background-position:${[20, 50, 80][i]}% ${i === 1 ? 20 : 60}%"><i>${id}</i>${s.cleared[id] ? '<em>✓ Cleared</em>' : ''}</div>
+        <div class="tx"><b>${d.name}</b><small>${d.blurb || ''}</small>
         <div class="rr">${[0, 1, 2].map(k => `<span class="${r[k] ? 'on' : ''}"></span>`).join('')}</div></div></button>`;
-    }).join('');
-    $('menu').innerHTML = `<div class="sel"><h1>World 1 · ${WORLD1.name}</h1><div class="sub">${this.runeCount()}/9 runes · choose a stage</div>
+    }).join('') : `<div class="card"><p>This world is still being built.</p></div>`;
+    const arc = s.arcane || 0;
+    $('menu').innerHTML = `<div class="sel" style="background-image:linear-gradient(rgba(8,6,16,0.55), rgba(8,6,16,0.85)), url(../assets/kit/${kit}/far.jpg)">
+      <div class="wtabs">${tabs}</div>
+      <h1>World ${wn} · ${W.name}</h1><div class="sub">${this.runeCount(wn)}/9 runes · boss: ${W.boss}${arc ? ` · <span style="color:${['', '#7fd4ff', '#d8a8ff', '#ffd36a'][arc]}">Arcane Blade ${['', 'I', 'II', 'III'][arc]}</span>` : ''}</div>
       <div class="stages">${cards}</div><div class="selrow"><button class="btn" data-act="title">◀ Title</button></div></div>`;
-    this.hideHud();
+    this.hideHud(); this.persist();
   },
   act(a, arg) {
     AUDIO.init();
     if (a === 'select') { AUDIO.sfx('select'); this.showSelect(); }
     else if (a === 'title') { AUDIO.sfx('back'); this.closePanel(); this.showTitle(); }
     else if (a === 'play') { AUDIO.sfx('select'); this.closePanel(); this.play(arg); }
+    else if (a === 'world') { AUDIO.sfx('select'); this.showSelect(+arg); }
     else if (a === 'sfx') { this.save.sfx = !this.save.sfx; AUDIO.setSfx(this.save.sfx); this.persist(); this.showTitle(); }
     else if (a === 'music') { this.save.music = !this.save.music; AUDIO.setMusic(this.save.music); this.persist(); this.showTitle(); }
     else if (a === 'old') location.href = '../';
     else if (a === 'resume') this.togglePause(false);
     else if (a === 'retry') { this.closePanel(); this.play(this.scene.stageId); }
-    else if (a === 'quit') { this.closePanel(); this.showSelect(); }
-    else if (a === 'next') { this.closePanel(); const i = WORLD1.stages.indexOf(arg); if (i < WORLD1.stages.length - 1) this.play(WORLD1.stages[i + 1]); else this.showSelect(); }
+    else if (a === 'quit') { if (this.scene && this.scene.G.state !== 'over') { this.save.arcane = this.scene.G.arcane; this.persist(); } this.closePanel(); this.showSelect(); }
+    else if (a === 'next') { this.closePanel(); const W = worldOf(arg), i = W.stages.indexOf(arg); if (i < W.stages.length - 1) this.play(W.stages[i + 1]); else { const nw = WORLDS[W.n]; if (nw && nw.stages.length) this.showSelect(nw.n); else this.showSelect(); } }
   },
   play(id) {
     $('menu').innerHTML = '';
     const sm = this.game.scene;
     if (sm.isActive('play')) sm.stop('play');
-    sm.start('play', { id, app: this, opt: { lives: 3, runes: this.save.runes[id] } });
+    sm.start('play', { id, app: this, opt: { lives: 3, runes: this.save.runes[id], arcane: this.save.arcane || 0 } });
   },
   stopStage() { if (this.game && this.game.scene.isActive('play')) this.game.scene.stop('play'); this.scene = null; $('touch').classList.add('hidden'); this.checkRotate(); },
   onStageStart(sc) {
@@ -120,13 +128,14 @@ const APP = {
 
   /* ── HUD ── */
   hud(G) {
-    const p = G.player, key = [p.hp, p.maxHp, G.lives, G.coins, G.runes.join(''), G.boss ? G.boss.hp : -1].join('|');
+    const p = G.player, key = [p.hp, p.maxHp, G.lives, G.arcane, G.shards, G.runes.join(''), G.boss ? G.boss.hp : -1].join('|');
     if (key === this.hudKey) return;
     const prevHp = this.lastHp; this.lastHp = p.hp; this.hudKey = key;
     $('hearts').innerHTML = Array.from({ length: p.maxHp }, (_, i) => HEART_SVG.replace('<svg', `<svg class="${i < p.hp ? '' : 'lost'}"`)).join('');
     if (prevHp != null && p.hp > prevHp) { const h = $('hearts'); h.classList.remove('pulse'); void h.offsetWidth; h.classList.add('pulse'); }
     $('lives').innerHTML = `<img class="ic" src="../assets/portrait.jpg" style="border-radius:50%;height:18px">×${Math.max(0, G.lives)}`;
-    $('coins').innerHTML = `<span style="color:#ffd36a">●</span> ${G.coins}`;
+    { const a = G.arcane, col = ['#9aa6b8', '#5fc8ff', '#c06bff', '#ffc93a'][a], cost = G.shardCost(), pips = a >= 3 ? '' : Array.from({ length: Math.min(cost, 12) }, (_, i) => `<i style="background:${i < G.shards ? col : 'rgba(255,255,255,0.18)'}"></i>`).join('');
+      $('coins').className = 'chip arc'; $('coins').innerHTML = `<span class="gem" style="background:${col};box-shadow:0 0 ${4 + a * 4}px ${col}"></span><b style="color:${col}">${['—', 'I', 'II', 'III'][a]}</b><span class="pips">${pips}</span>`; }
     $('runes').innerHTML = G.runes.map(r => `<span class="${r ? 'on' : ''}"></span>`).join('');
     if (G.boss && G.boss.alive !== false && (G.state === 'play' || G.state === 'intro')) {
       $('bossbar').classList.remove('hidden'); $('bossName').textContent = G.boss.name;
@@ -149,15 +158,15 @@ const APP = {
   stageClear(sc) {
     const G = sc.G, id = sc.def.id, s = this.save;
     s.cleared[id] = true; const old = s.runes[id] || [false, false, false]; s.runes[id] = old.map((v, i) => v || G.runes[i]);
-    s.coins += G.coins; const t = Math.round(G.time / 60); if (!s.best[id] || t < s.best[id]) s.best[id] = t; this.persist();
-    const last = WORLD1.stages.indexOf(id) === WORLD1.stages.length - 1;
+    s.coins += G.coins; s.arcane = G.arcane; const t = Math.round(G.time / 60); if (!s.best[id] || t < s.best[id]) s.best[id] = t; this.persist();
+    const W = worldOf(id), last = W.stages.indexOf(id) === W.stages.length - 1, final = W.n === 10 && last;
     sc.paused = true;
-    this.panel(`<h2>${last ? 'The Warlord falls!' : 'Stage clear!'}</h2><p>${sc.def.name}</p>
-      <div class="stats"><span>Runes <b>${s.runes[id].filter(Boolean).length}/3</b></span><span>Coins <b>${G.coins}</b></span><span>Time <b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b></span></div>
-      ${last ? '<p>World 1 is restored. More worlds are coming to the new engine.</p>' : ''}
-      <div class="row">${last ? '' : `<button class="btn gold" data-act="next" data-arg="${id}">Next stage ▶</button>`}<button class="btn" data-act="quit">Stage select</button></div>`);
+    this.panel(`<h2>${final ? 'The Sunlantern shines again!' : last ? W.boss + ' is defeated!' : 'Stage clear!'}</h2><p>${sc.def.name}</p>
+      <div class="stats"><span>Runes <b>${s.runes[id].filter(Boolean).length}/3</b></span><span>Arcane <b>${['—', 'I', 'II', 'III'][G.arcane]}</b></span><span>Time <b>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</b></span></div>
+      ${last && !final ? `<p>${W.name} is restored.${WORLDS[W.n] && WORLDS[W.n].stages.length ? ' ' + WORLDS[W.n].name + ' awaits.' : ''}</p>` : ''}${final ? '<p>The Hollow Night King is gone. Doran has restored all ten lands.</p>' : ''}
+      <div class="row">${final ? '' : `<button class="btn gold" data-act="next" data-arg="${id}">${last ? 'Next world ▶' : 'Next stage ▶'}</button>`}<button class="btn" data-act="quit">Stage select</button></div>`);
   },
-  gameOver(sc) { sc.paused = true; this.panel(`<h2>Game over</h2><p>The forest claims another wanderer…</p><div class="row"><button class="btn gold" data-act="retry">↻ Try again</button><button class="btn" data-act="quit">Stage select</button></div>`); },
+  gameOver(sc) { sc.paused = true; this.save.arcane = 0; this.persist(); this.panel(`<h2>Game over</h2><p>The forest claims another wanderer…</p><div class="row"><button class="btn gold" data-act="retry">↻ Try again</button><button class="btn" data-act="quit">Stage select</button></div>`); },
   panel(html) { $('panel').innerHTML = `<div class="card">${html}</div>`; $('panel').classList.remove('hidden'); },
   closePanel() { $('panel').classList.add('hidden'); },
 };

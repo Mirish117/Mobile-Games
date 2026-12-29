@@ -21,7 +21,10 @@ const CH = {
   z: { k: 'saw', ax: 1 }, Z: { k: 'saw', ax: 0 },
   h: { k: 'pick', p: 'heart' }, $: { k: 'pick', p: 'coin' }, r: { k: 'pick', p: 'rune' }, u: { k: 'pick', p: 'life' },
   C: { k: 'check' }, G: { k: 'goal' }, D: { k: 'door' }, k: { k: 'mini' }, K: { k: 'boss' }, '|': { k: 'mark' }, P: { k: 'start' },
+  X: { k: 'crusher' }, F: { k: 'firebar' }, c: { k: 'foe', foe: 'cannon', ai: 'cannon', face: -1 }, e: { k: 'foe', foe: 'cannon', ai: 'cannon', face: 1 },
+  j: { k: 'icicle' }, S: { k: 'spring' }, L: { k: 'bolt' },
 };
+FOE.cannon = { hp: 4, w: 16, h: 14, sc: 1.0, art: 'firecannon' };
 
 function makeEnt(src, G) {
   const d = CH[src.ch]; if (!d) return null;
@@ -29,7 +32,9 @@ function makeEnt(src, G) {
   const e = { k: d.k, src, x, y, w: 16, h: 16, vx: 0, vy: 0, t: 0, st: 'idle', face: d.face || -1, alive: true, sx: x, sy: y };
   switch (d.k) {
     case 'foe': {
-      const F = FOE[d.foe]; Object.assign(e, { foe: d.foe, ai: d.ai, hp: F.hp, w: F.w, h: F.h, flash: 0 });
+      const ov = (G.worldDef && G.worldDef.foes[src.ch]) || {}, F = Object.assign({}, FOE[d.foe], ov);
+      Object.assign(e, { foe: d.foe, ai: d.ai, hp: F.hp, w: F.w, h: F.h, flash: 0, art: F.art, sc: F.sc, tint: ov.tint || (G.worldDef && G.worldDef.tint) || null, faceArt: F.faceArt || 1, shot: F.shot || 'arrow' });
+      if (d.ai === 'cannon') { e.cd = 60 + ((src.tx * 29) % 80); e.y = y + 2; }
       e.x = x + 8 - F.w / 2; e.y = y + 16 - F.h;
       if (d.ai === 'dropper') { e.y = y; e.st = 'hang'; e.homeY = y; }
       if (d.ai === 'swooper') { e.y = y; e.homeY = y; e.homeX = e.x; }
@@ -40,13 +45,18 @@ function makeEnt(src, G) {
     case 'mplat': Object.assign(e, { w: 48, h: 8, ax: d.ax, sp: 0.7, dir: 1, solid: true, oneway: true }); break;
     case 'fplat': Object.assign(e, { w: 32, h: 8, solid: true, oneway: true }); break;
     case 'crumble': Object.assign(e, { solid: true }); break;
-    case 'yoku': Object.assign(e, { g: d.g, solid: false }); break;
+    case 'yoku': Object.assign(e, { g: d.g, solid: false, w: G.lv.cell(src.tx + 1, src.ty) === C.EMPTY && !G.lv.ents.some(o => o.tx === src.tx + 1 && o.ty === src.ty) ? 32 : 16 }); break; // two tiles wide where there is room: grace for thumbs
     case 'saw': Object.assign(e, { ax: d.ax, sp: 1.1, dir: 1, w: 14, h: 14, x: x + 1, y: y + 1 }); break;
-    case 'pick': Object.assign(e, { p: d.p, w: 12, h: 12, x: x + 2, y: y + 2 }); break;
+    case 'pick': Object.assign(e, { p: d.p === 'coin' ? 'shard' : d.p, w: 12, h: 12, x: x + 2, y: y + 2 }); break;
+    case 'crusher': Object.assign(e, { w: 32, h: 32, solid: true, st: 'up', t: 40 + ((src.tx * 17) % 60), y0: y }); break;
+    case 'firebar': Object.assign(e, { cx: x + 8, cy: y + 8, a: (src.tx * 0.7) % 6.28, sp: (src.tx % 2 ? 0.032 : -0.032), n: 5 }); break;
+    case 'icicle': Object.assign(e, { w: 10, h: 16, x: x + 3, st: 'hang', y0: y }); break;
+    case 'spring': Object.assign(e, { w: 16, h: 10, y: y + 6, sq: 0 }); break;
+    case 'bolt': Object.assign(e, { w: 14, ph: (src.tx * 23) % 200 }); break;
     case 'check': Object.assign(e, { w: 16, h: 32, y: y - 16, lit: false }); break;
     case 'goal': Object.assign(e, { w: 24, h: 40, x: x - 4, y: y - 24 }); break;
     case 'door': Object.assign(e, { w: 16, h: src.n * 16, solid: true, open: 0 }); break;
-    case 'mini': case 'boss': Object.assign(e, BOSS.make(d.k, x, y, G)); break;
+    case 'mini': case 'boss': Object.assign(e, BOSS.make(d.k, x, y, G, G.lv.sections[src.sec] && G.lv.sections[src.sec].boss)); break;
     default: return null;
   }
   return e;
@@ -97,6 +107,33 @@ const ENTU = {
     else if (e.st === 'closing') { e.open = Math.max(0, e.open - 1 / 14); if (e.open <= 0) e.st = 'shut'; }
   },
   mini(e, G) { BOSS.upd(e, G); }, boss(e, G) { BOSS.upd(e, G); },
+  crusher(e, G) { // waits, shakes, slams down to the floor, grinds back up
+    const p = G.player;
+    if (e.st === 'up') { if (--e.t <= 0) { e.st = 'shake'; e.t = 26; } }
+    else if (e.st === 'shake') { if (--e.t <= 0) { e.st = 'fall'; e.vy = 1; } }
+    else if (e.st === 'fall') {
+      e.vy = Math.min(7, e.vy + 0.5); const ny = e.y + e.vy, ty = Math.floor((ny + e.h) / T);
+      let hit = false; for (let tx = Math.floor(e.x / T); tx <= Math.floor((e.x + e.w - 1) / T); tx++) if (PHYS.solidCell(G.lv.cell(tx, ty))) hit = true;
+      if (hit) { e.y = ty * T - e.h; e.st = 'down'; e.t = 46; G.emit('shake', 0.45); G.emit('sfx', 'thud'); G.emit('fx', { k: 'dust', x: e.x + 16, y: e.y + e.h, n: 8 }); }
+      else e.y = ny;
+      if (!p.dead && PHYS.over({ x: p.x + 1, y: p.y + 2, w: p.w - 2, h: p.h - 2 }, e)) G.killPlayer('crush');
+    } else if (e.st === 'down') { if (--e.t <= 0) e.st = 'rise'; }
+    else if (e.st === 'rise') { e.y = Math.max(e.y0, e.y - 1); if (e.y <= e.y0) { e.st = 'up'; e.t = 70; } }
+  },
+  firebar(e, G) { e.a += e.sp; e.balls = []; for (let i = 1; i <= e.n; i++) e.balls.push({ x: e.cx + Math.cos(e.a) * i * 8, y: e.cy + Math.sin(e.a) * i * 8 }); },
+  icicle(e, G) {
+    const p = G.player;
+    if (e.st === 'hang') { if (Math.abs(p.x + p.w / 2 - (e.x + 5)) < 26 && p.y > e.y) { e.st = 'shake'; e.t = 18; G.emit('sfx', 'bump'); } }
+    else if (e.st === 'shake') { if (--e.t <= 0) { e.st = 'fall'; e.vy = 0; } }
+    else if (e.st === 'fall') { e.vy = Math.min(6, e.vy + 0.35); e.y += e.vy; const c = G.lv.cell(Math.floor((e.x + 5) / T), Math.floor((e.y + e.h) / T)); if (PHYS.solidCell(c) || e.y > G.sec.y1) { e.st = 'gone'; e.t = 240; G.emit('fx', { k: 'shatter', x: e.x + 5, y: e.y + e.h }); G.emit('sfx', 'break'); } }
+    else if (e.st === 'gone') { if (--e.t <= 0) { e.st = 'hang'; e.y = e.y0; } }
+  },
+  spring(e) { if (e.sq > 0) e.sq--; },
+  bolt(e, G) { // lightning: warning flicker, then a strike down the column
+    const c = (G.frame + e.ph) % 200; e.st = c < 140 ? 'off' : c < 186 ? 'warn' : 'strike';
+    if (c === 140) G.emit('sfx', 'select'); if (c === 186) { G.emit('sfx', 'break'); G.emit('shake', 0.3); G.emit('flashw'); }
+    if (e.y1 == null) { let ty = e.src.ty; while (ty < G.lv.GH && !PHYS.solidCell(G.lv.cell(e.src.tx, ty))) ty++; e.y1 = ty * T; e.h = e.y1 - e.y; }
+  },
 };
 
 function blocked(e, lv, G) { // platforms and saws turn at walls and at '|' markers
@@ -132,7 +169,7 @@ const AI = {
     if (e.st !== 'shoot') e.face = Math.sign(dx) || e.face;
     e.vy = Math.min(5, e.vy + 0.25); if (PHYS.moveY(e, e.vy, G.lv, G.solids)) e.vy = 0;
     if (e.cd > 0) e.cd--;
-    if (e.st === 'shoot') { e.t++; if (e.t === 18) { const ax = e.face > 0 ? e.x + e.w : e.x - 10, ay = e.y + 6, tx = p.x + p.w / 2 - ax, ty = p.y + p.h / 2 - ay; let an = Math.atan2(ty, Math.abs(tx)); an = Math.max(-0.6, Math.min(0.6, an)); G.spawnShot('arrow', ax, ay, e.face * 2.7 * Math.cos(an), 2.7 * Math.sin(an)); } if (e.t > 28) { e.st = 'idle'; e.cd = 100; } }
+    if (e.st === 'shoot') { e.t++; if (e.t === 18) { const ax = e.face > 0 ? e.x + e.w : e.x - 10, ay = e.y + 6, tx = p.x + p.w / 2 - ax, ty = p.y + p.h / 2 - ay; let an = Math.atan2(ty, Math.abs(tx)); an = Math.max(-0.6, Math.min(0.6, an)); G.spawnShot(e.shot || 'arrow', ax, ay, e.face * 2.7 * Math.cos(an), 2.7 * Math.sin(an)); } if (e.t > 28) { e.st = 'idle'; e.cd = 100; } }
     else if (e.cd <= 0 && Math.abs(dx) < 230 && Math.abs(p.y - e.y) < 70) { e.st = 'shoot'; e.t = 0; G.emit('sfx', 'select'); }
   },
   dropper(e, G) {
@@ -179,6 +216,10 @@ const AI = {
       else if (e.t > 140) { e.st = 'idle'; }
     } else if (e.st === 'stun') { if (--e.t <= 0) { e.st = 'idle'; e.face *= -1; } }
   },
+  cannon(e, G) {
+    if (--e.cd <= 0) { e.cd = 140; const s = G.spawnShot('ball', e.face > 0 ? e.x + e.w : e.x - 10, e.y - 2, e.face * 1.9, -2.6); e.st = 'fire'; e.t = 12; G.emit('sfx', 'thud'); }
+    if (e.t > 0) e.t--; else e.st = 'idle';
+  },
   trap(e, G) {
     if (--e.cd <= 0) { e.cd = 120; G.spawnShot('arrow', e.face > 0 ? e.x + e.w : e.x - 10, e.y + 4, e.face * 2.5, 0); e.st = 'fire'; e.t = 10; }
     if (e.t > 0) e.t--; else e.st = 'idle';
@@ -193,4 +234,8 @@ const SHOT = {
   shock: { w: 12, h: 14, dmg: 1, enemy: true, ground: true, life: 200 },
   axe: { w: 18, h: 18, dmg: 1, enemy: true, boomer: true, life: 240 },
   wave: { w: 18, h: 24, dmg: 3, enemy: false, life: 70 },
+  wave2: { w: 14, h: 18, dmg: 1, enemy: false, life: 24 },
+  fireball: { w: 10, h: 10, dmg: 1, enemy: true }, ice: { w: 10, h: 10, dmg: 1, enemy: true }, bolt: { w: 12, h: 6, dmg: 1, enemy: true },
+  acid: { w: 9, h: 9, dmg: 1, enemy: true, grav: 0.08 }, bubble: { w: 10, h: 10, dmg: 1, enemy: true, wobble: true, life: 240 },
+  ball: { w: 10, h: 10, dmg: 1, enemy: true, grav: 0.12 }, drop: { w: 10, h: 14, dmg: 1, enemy: true, grav: 0.18 },
 };

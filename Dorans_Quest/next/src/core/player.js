@@ -39,14 +39,16 @@ function updatePlayer(p, I, G) {
   }
 
   /* ── charge + sword ── */
+  const ST = G.stats || {}, CHG = ST.chargeT || PL.CHARGE;
   if (I.atk) p.charge++; else {
-    if (p.charge >= PL.CHARGE) { G.spawnWave(p); p.at = 1; p.combo = 2; p.hitSet = new Set(); p.wave = 12; G.emit('sfx', 'fire'); G.emit('shake', 0.25); }
+    if (p.charge >= CHG) { G.spawnWave(p); p.at = 1; p.combo = 2; p.hitSet = new Set(); p.wave = 12; G.emit('sfx', 'fire'); G.emit('shake', 0.25); }
     p.charge = 0;
   }
   if (p.wave > 0) p.wave--;
   if (p.at > 0) {
     const H = PL.HITS[p.combo];
     p.at++;
+    if (ST.autoWave && p.combo === 2 && p.at === H.a0) G.spawnWave(p, true);
     if (p.abuf && p.at >= H.cancel && p.combo < 2 && !p.climb) startHit(p, p.combo + 1);
     else if (p.at > H.len) { p.at = 0; p.combo = -1; }
   } else if (p.abuf) startHit(p, 0);
@@ -87,32 +89,38 @@ function updatePlayer(p, I, G) {
   /* ── run ── */
   const H = p.at > 0 ? PL.HITS[p.combo] : null;
   if (p.at === 0 && dir) p.face = dir;
-  let target = dir * PL.RUN;
+  const W = G.water, floor = p.onGround ? G.lv.cell(Math.floor((p.x + p.w / 2) / T), Math.floor((p.y + p.h + 1) / T)) : 0;
+  let target = dir * PL.RUN * (W ? 0.8 : 1) * (ST.speedMul || 1);
   if (H && p.onGround) target *= 0.25;
   if (p.djump && !p.onGround) target = dir * PL.DASH * 0.82;
   if (p.dash > 0) { p.vx = p.face * PL.DASH; if (!p.onGround) p.vy = Math.min(p.vy, 0.4); }
   else {
-    const acc = p.onGround ? PL.ACC_G : PL.ACC_A;
+    const acc = floor === C.ICE ? 0.045 : p.onGround ? PL.ACC_G : PL.ACC_A * (W ? 0.6 : 1);
     p.vx += Math.max(-acc, Math.min(acc, target - p.vx));
   }
   if (H && p.at >= H.a0 && p.at <= H.a0 + 2 && p.onGround) p.vx += p.face * H.lunge * 0.5;
 
   /* ── jump ── */
   if (p.onGround) { p.coyote = PL.COYOTE; p.airDash = false; } else if (p.coyote > 0) p.coyote--;
+  if (W && p.jbuf && !p.onGround && p.coyote === 0 && (p.stroke || 0) <= 0) { p.vy = -3.0; p.jbuf = 0; p.stroke = 9; G.emit('sfx', 'jump'); G.emit('fx', { k: 'bubbles', x: cx(), y: p.y + 4 }); }
+  if (p.stroke > 0) p.stroke--;
   if (p.jbuf && (p.onGround || p.coyote > 0)) {
     if (I.d && p.onGround && p.groundOneway) { p.dropT = 10; p.jbuf = 0; } // down + jump: drop through
     else {
-      p.vy = -PL.JUMP; p.jbuf = 0; p.coyote = 0; p.onGround = false;
+      p.vy = W ? -3.9 : -PL.JUMP; p.jbuf = 0; p.coyote = 0; p.onGround = false; p.stroke = 9;
       p.djump = p.dash > 0; if (p.dash > 0) p.dash = 0;
       if (H && p.at >= H.cancel) { p.at = 0; p.combo = -1; }
       G.emit('sfx', 'jump'); G.emit('fx', { k: 'dust', x: cx(), y: p.y + p.h, n: 4 });
     }
   }
-  if (!I.jump && p.vy < PL.CUT) p.vy = PL.CUT;
+  if (!I.jump && p.vy < PL.CUT && !W) p.vy = PL.CUT;
   if (p.dash === 0 || p.onGround) {
     const hang = Math.abs(p.vy) < 0.7 && I.jump && !p.onGround ? 0.55 : 1;
-    p.vy = Math.min(PL.MAXF, p.vy + PL.GRAV * hang);
+    p.vy = W ? Math.min(1.7, p.vy + 0.11) : Math.min(PL.MAXF, p.vy + PL.GRAV * hang);
   }
+  // conveyors carry, wind (or water currents) pushes
+  if (p.onGround && (floor === C.CONVL || floor === C.CONVR)) PHYS.moveX(p, floor === C.CONVL ? -0.8 : 0.8, G.lv, G.solids);
+  if (G.wind) PHYS.moveX(p, G.wind * (p.onGround ? 0.75 : 1), G.lv, G.solids);
   physics(p, G, true);
   if (p.onGround && !wasGround) { p.djump = false; if (p.fallV > 3) { p.landT = 6; G.emit('fx', { k: 'dust', x: cx(), y: p.y + p.h, n: 6 }); G.emit('sfx', 'thud'); } }
   if (p.onGround && Math.abs(p.vx) > 0.2) p.runPh += Math.abs(p.vx) * 0.09; else p.runPh = 0;
@@ -146,6 +154,8 @@ function physics(p, G, control) {
 }
 function hazards(p, G) {
   if (!p.inv && PHYS.touchesSpike(p, G.lv)) G.killPlayer('spike');
+  if (!G.water) { const lv = G.lv, y = Math.floor((p.y + p.h - 4) / T); for (const x of [Math.floor((p.x + 2) / T), Math.floor((p.x + p.w - 2) / T)]) if (lv.cell(x, y) === C.LIQUID) { G.killPlayer('liquid'); break; } }
+  if (G.riseY != null && p.y + p.h - 4 > G.riseY) G.killPlayer('liquid');
 }
 function setAnim(p) {
   const a = p.anim;
@@ -163,6 +173,7 @@ function setAnim(p) {
 function swordBox(p) {
   if (p.at <= 0) return null;
   const H = PL.HITS[p.combo]; if (p.at < H.a0 || p.at > H.a1) return null;
-  const x = p.face > 0 ? p.x + p.w - 3 : p.x + 3 - H.reach;
-  return { x, y: p.y - 6, w: H.reach, h: p.h + 8, dmg: H.dmg };
+  const ST = p.stats || {}, reach = H.reach * (ST.reachMul || 1);
+  const x = p.face > 0 ? p.x + p.w - 3 : p.x + 3 - reach;
+  return { x, y: p.y - 6, w: reach, h: p.h + 8, dmg: H.dmg + (p.combo === 2 ? ST.dmgBonus || 0 : 0) };
 }

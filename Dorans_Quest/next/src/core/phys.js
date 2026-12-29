@@ -2,7 +2,7 @@
 /* Tile + dynamic-solid collision for boxes {x, y, w, h}. Axis-separated, pixel exact.
    solids: [{x, y, w, h, oneway, ent}] (moving platforms, timed blocks, doors...). */
 const PHYS = (() => {
-  const solidCell = c => c === C.SOLID || c === C.VOID || c === C.SPIKE;
+  const solidCell = c => c === C.SOLID || c === C.VOID || c === C.SPIKE || c === C.ICE || c === C.CONVL || c === C.CONVR;
   function hitTiles(lv, x0, y0, x1, y1, fn) { // every tile overlapping the rect
     const tx0 = Math.floor(x0 / T), tx1 = Math.floor((x1 - 0.001) / T), ty0 = Math.floor(y0 / T), ty1 = Math.floor((y1 - 0.001) / T);
     for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (fn(tx, ty, lv.cell(tx, ty))) return true;
