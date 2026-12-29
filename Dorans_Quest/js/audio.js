@@ -3,7 +3,8 @@
    Band: tonewheel organ, harpsichord, distorted lead guitar, palm-muted rhythm guitar, picked bass, rock drum kit, in a tight room.
    Every piece is built around "Doran's theme", a rising D-minor motif (D, A, G-F-G-A). */
 const AUDIO = (() => {
-  let ctx = null, ac = null, master, sfxBus, musBus, musOut, revIn, echoIn, echoFb, noiseBuf;
+  let ctx = null, ac = null, master, sfxBus, musBus, musOut, revIn, echoIn, echoFb, noiseBuf, muf = null;
+  let level = 3, pendLevel = 3, muffled = false; // adaptive music: 0 calm … 3 full + faster (layers switch on the bar line)
   let sfxOn = true, musOn = true, song = null, songName = '', nextTime = 0, step = 0, timer = null;
   const MUS_VOL = 0.5;
 
@@ -21,7 +22,9 @@ const AUDIO = (() => {
     const dl = c.createDelay(1.5); dl.delayTime.value = 0.42; echoFb = c.createGain(); echoFb.gain.value = 0.32;
     const dlf = c.createBiquadFilter(); dlf.type = 'lowpass'; dlf.frequency.value = 2200;
     echoIn = c.createGain(); echoIn.gain.value = 0; echoIn.connect(dl); dl.connect(dlf); dlf.connect(echoFb); echoFb.connect(dl); dlf.connect(revIn); dlf.connect(master);
-    musOut = c.createGain(); musOut.gain.value = 1; musOut.connect(master); musOut.connect(revIn); musOut.connect(echoIn);
+    musOut = c.createGain(); musOut.gain.value = 1;
+    muf = c.createBiquadFilter(); muf.type = 'lowpass'; muf.frequency.value = muffled ? 1300 : 20000; muf.Q.value = 0.6; // underground: muffled + echo
+    musOut.connect(muf); muf.connect(master); muf.connect(revIn); muf.connect(echoIn);
     musBus = c.createGain(); musBus.gain.value = musOn ? MUS_VOL : 0; musBus.connect(musOut);
     sfxBus = c.createGain(); sfxBus.gain.value = 0.9; sfxBus.connect(master);
     const sfxRev = c.createGain(); sfxRev.gain.value = 0.18; sfxBus.connect(sfxRev); sfxRev.connect(revIn);
@@ -212,6 +215,20 @@ const AUDIO = (() => {
     boss: { bpm: 176, chords: 'Em Em C D Em Em C B', bass: ['R R R R R R R R R R R R O O O O', 0.16], gtr: ['x x . x x . x x x x . x x . X -', 0.14], pad: ['rorgan', 0.03],
       mel: ['lead', 0.075, J(['E5 - - - B4 - - -', 'E5 - F#5 - G5 - F#5 -', 'E5 - - - G5 - - -', 'F#5 - D5 - A4 - - -', 'B4 - E5 - G5 - B5 -', 'A5 - G5 - F#5 - E5 -', 'C5 - E5 - G5 - C6 -', 'B5 - - - D#5 - F#5 -'])],
       drums: ['c+k h k h s h k h k h k h s h k h', 'k h k h s h k h k h k h s h s s'], dv: 0.6 },
+    // World 1 (new engine): Thorn Canopy, the climb: rising harpsichord, flute descant, E minor to G
+    canopy: { bpm: 138, chords: 'Em C G D Em C Am B', pad: ['rorgan', 0.03], arp: ['harpsi', '0 2 4 2 3 2 4 3 0 2 4 2 4 3 2 1', 0.04], bass: ['R . . R . . R . R . R . R . O .', 0.17], gtr: ['x . . x . . x . x . . x . . x .', 0.1],
+      mel: ['lead', 0.065, J(['B4 - E5 - G5 - F#5 E5', 'G5 - - - E5 - C5 -', 'D5 - G5 - B5 - A5 G5', 'F#5 - - - A5 - - -', 'B5 - - A5 G5 - E5 -', 'E5 - G5 - C6 - B5 -', 'A5 - - G5 E5 - C5 -', 'D#5 - - - F#5 - B5 -'])],
+      mel2: ['flute', 0.04, J(['. . . . E6 - - -', '. . . . G6 - - -', '. . . . D6 - - -', '. . . . F#6 - - -', '. . . . B6 - - -', '. . . . G6 - - -', '. . . . E6 - - -', '. . . . D#6 - - -'])],
+      drums: ['k . h . s . h . k k h . s . h .', 'k . h . s . h . k k h . s . t T'], dv: 0.5 },
+    // Warlord's Camp: war drums and chugging guitars, D minor, horn-like organ pedals
+    camp: { bpm: 126, chords: 'Dm Dm Bb C Dm Bb Gm A', pad: ['rorgan', 0.03], bass: ['R . R . R R . R R . R . R R O .', 0.18], gtr: ['x x . x x . x . x x . x x . X -', 0.12],
+      mel: ['lead', 0.07, J(['D5 - - - A4 - D5 -', 'F5 - E5 - D5 - C5 -', 'D5 - - - F5 - - -', 'E5 - - - C5 - - -', 'A5 - - G5 F5 - E5 -', 'F5 - D5 - Bb4 - D5 -', 'G5 - F5 - E5 - D5 -', 'C#5 - - - E5 - A5 -'])],
+      mel2: ['rorgan', 0.04, J(['D4 - - - - - - -', 'D4 - - - - - - -', 'D4 - - - - - - -', 'E4 - - - - - - -', 'F4 - - - - - - -', 'F4 - - - - - - -', 'G4 - - - - - - -', 'A4 - - - - - - -'])],
+      drums: ['k . t . k . T . k k t . s . T .', 'k . t . k . T . k k t . s t T T'], dv: 0.6 },
+    // mini-boss: a beast fight, fast A minor riffing
+    beast: { bpm: 164, chords: 'Am Am F G Am Am F E', bass: ['R R O R R R O R R R O R R O R R', 0.16], gtr: ['x x . x x . x x x . x x . X - -', 0.13], pad: ['rorgan', 0.025],
+      mel: ['lead', 0.072, J(['A4 - C5 - E5 - A5 -', 'G5 - E5 - C5 - E5 -', 'F5 - - - A5 - C6 -', 'B5 - G5 - D5 - B4 -', 'A4 - C5 - E5 - A5 -', 'C6 - B5 - A5 - E5 -', 'F5 - A5 - C6 - A5 -', 'G#5 - - - B5 - E6 -'])],
+      drums: ['c+k h k h s h k k k h k h s h k h', 'k h k h s h k k k h k h s s t T'], dv: 0.6 },
     // Emerald Ward (invincible)
     star: { bpm: 184, chords: 'D C G A', bass: ['R R O R R R O R R R O R O R F R', 0.17], gtr: ['x . x x . x x . x . x x . x . .', 0.12], arp: ['harpsi', '0 1 2 3 4 3 2 1 0 1 2 3 4 3 2 1', 0.035],
       mel: ['lead', 0.07, J(['A5 - F#5 - D5 - A5 -', 'G5 - E5 - C5 - G5 -', 'B5 - G5 - D6 - B5 -', 'A5 - C#6 - E6 - - -'])],
@@ -246,21 +263,24 @@ const AUDIO = (() => {
   }
   const holdLen = (p, pos) => { let len = 1; while (pos + len < 16 && p[pos + len] === '-') len++; return len; };
   function scheduleStep(c, st, t, out) {
-    const s = c.s, sp = c.sp, bar = Math.floor(st / 16) % c.chords.length, pos = st % 16, ch = c.chords[bar];
+    const s = c.s, sp = c.sp, bar = Math.floor(st / 16) % c.chords.length, pos = st % 16, ch = c.chords[bar], L = c.lv == null ? 3 : c.lv;
     if (s.pad && pos === 0) for (const f of ch.tones.slice(1, 4)) INST[s.pad[0]](f, t, sp * 16 * 0.97, s.pad[1], out);
     if (c.bass) { const tk = c.bass[pos]; if (tk && tk !== '.' && tk !== '-') { const f = tk === 'F' ? ch.root * 1.4983 : tk === 'O' ? ch.root * 2 : ch.root; INST.ebass(f, t, sp * holdLen(c.bass, pos), s.bass[1], out); } }
-    if (c.gtr) { const tk = c.gtr[pos]; if (tk === 'x' || tk === 'X') INST.gtr(ch.root * 2, t, sp * holdLen(c.gtr, pos), s.gtr[1], out, tk === 'X'); }
+    if (c.gtr && L >= 2) { const tk = c.gtr[pos]; if (tk === 'x' || tk === 'X') INST.gtr(ch.root * 2, t, sp * holdLen(c.gtr, pos), s.gtr[1], out, tk === 'X'); }
     if (c.arp) { const tk = c.arp[pos]; if (tk && tk !== '.' && tk !== '-') INST[s.arp[0]](ch.tones[+tk % ch.tones.length] * 2, t, sp * 2, s.arp[2], out); }
-    for (const [m, def] of [[c.mel, s.mel], [c.mel2, s.mel2]]) if (m) for (const e of m.ev) if (e.i === st % m.n) for (const f of e.f) INST[def[0]](f, t, sp * e.len * 0.95, def[1], out);
-    if (c.drums.length) { const d = c.drums[bar % c.drums.length], tk = d[pos]; if (tk && tk !== '.') for (const k of tk.split('+')) if (DRUM[k]) DRUM[k](t, s.dv || 0.5, out); }
+    for (const [m, def] of [[L >= 1 ? c.mel : null, s.mel], [L >= 3 || (L >= 1 && !s.gtr) ? c.mel2 : null, s.mel2]]) if (m) for (const e of m.ev) if (e.i === st % m.n) for (const f of e.f) INST[def[0]](f, t, sp * e.len * 0.95, def[1], out);
+    if (c.drums.length && L >= 1) { const d = c.drums[bar % c.drums.length], tk = d[pos]; if (tk && tk !== '.') for (const k of tk.split('+')) if (DRUM[k] && (L >= 2 || 'ksk'.includes(k) || k === 'h')) DRUM[k](t, (s.dv || 0.5) * (L >= 2 ? 1 : 0.7), out); }
+    if (L >= 3 && !s.once && pos === 0 && Math.floor(st / 16) % 4 === 0 && DRUM.c) DRUM.c(t, (s.dv || 0.5) * 0.8, out);
   }
 
   /* ── playback ── */
-  function play(name) {
+  function play(name, lvl) {
+    if (lvl != null) pendLevel = lvl;
     if (songName === name && song) return;
     stop(); songName = name;
     if (!ctx || !SONGS[name]) return;
-    song = compile(SONGS[name]); echoIn.gain.setTargetAtTime(song.s.echo || 0, ctx.currentTime, 0.3);
+    song = compile(SONGS[name]); song.sp0 = song.sp; level = pendLevel; song.lv = song.s.once ? 3 : level; song.sp = song.sp0 / (song.lv >= 3 && !song.s.once ? 1.05 : 1);
+    echoIn.gain.setTargetAtTime(muffled ? 0.35 : (song.s.echo || 0), ctx.currentTime, 0.3);
     musBus.gain.cancelScheduledValues(ctx.currentTime); musBus.gain.setValueAtTime(musOn ? MUS_VOL : 0, ctx.currentTime);
     step = 0; nextTime = ctx.currentTime + 0.08;
     timer = setInterval(tick, 25); tick();
@@ -277,6 +297,7 @@ const AUDIO = (() => {
     if (!song || !ctx) return;
     while (nextTime < ctx.currentTime + 0.3) { // schedule 0.3 s ahead so a slow frame never starves the music
       if (song.s.once && step >= song.steps) { const n = songName; clearInterval(timer); timer = null; song = null; songName = n + ':done'; return; }
+      if (step % 16 === 0 && !song.s.once && pendLevel !== song.lv) { song.lv = level = pendLevel; song.sp = song.sp0 / (song.lv >= 3 ? 1.05 : 1); }
       scheduleStep(song, step, nextTime, musBus);
       nextTime += song.sp; step++;
     }
@@ -329,6 +350,8 @@ const AUDIO = (() => {
   }
 
   function setSfx(on) { sfxOn = on; }
+  function setLevel(n) { pendLevel = Math.max(0, Math.min(3, n)); }
+  function setMuffle(on) { muffled = !!on; if (!ctx || !muf) return; muf.frequency.setTargetAtTime(on ? 1300 : 20000, ctx.currentTime, 0.35); echoIn.gain.setTargetAtTime(on ? 0.35 : (song && song.s.echo) || 0, ctx.currentTime, 0.35); }
   function setMusic(on) { musOn = on; if (musBus && ctx) musBus.gain.setValueAtTime(on ? MUS_VOL : 0, ctx.currentTime); }
-  return { init, sfx, play, stop, setSfx, setMusic, render, songs: SONGS, _sfx: SFX, get current() { return songName; } };
+  return { init, sfx, play, stop, setSfx, setMusic, setLevel, setMuffle, render, songs: SONGS, _sfx: SFX, get current() { return songName; }, get level() { return pendLevel; }, get muffled() { return muffled; } };
 })();

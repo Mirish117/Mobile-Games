@@ -35,6 +35,17 @@ const ART2 = {
       g.shadowColor = '#ffd36a'; g.shadowBlur = 18; const r = g.createLinearGradient(0, 0, 96, 0); r.addColorStop(0, 'rgba(255,240,190,0)'); r.addColorStop(0.6, 'rgba(255,230,150,0.85)'); r.addColorStop(1, '#fff8e0'); g.fillStyle = r;
       g.beginPath(); g.moveTo(20, 8); g.quadraticCurveTo(110, 64, 20, 120); g.quadraticCurveTo(70, 64, 20, 8); g.fill(); });
     C2('shock', 64, 64, (g) => { g.shadowColor = '#ffb46a'; g.shadowBlur = 10; const r = g.createLinearGradient(0, 64, 0, 0); r.addColorStop(0, 'rgba(255,220,160,0.95)'); r.addColorStop(1, 'rgba(255,140,60,0)'); g.fillStyle = r; g.beginPath(); g.moveTo(4, 64); g.quadraticCurveTo(14, 10, 32, 2); g.quadraticCurveTo(50, 10, 60, 64); g.fill(); });
+    C2('post', 32, 64, (g) => { const r = g.createLinearGradient(0, 0, 32, 0); r.addColorStop(0, '#3a2412'); r.addColorStop(0.45, '#8a5a30'); r.addColorStop(1, '#2e1c0e'); g.fillStyle = r; g.fillRect(4, 0, 24, 64);
+      g.strokeStyle = 'rgba(30,16,6,0.6)'; g.lineWidth = 2; for (let y = 6; y < 64; y += 13) { g.beginPath(); g.moveTo(8, y); g.lineTo(24, y + 4); g.stroke(); } g.fillStyle = 'rgba(255,220,160,0.12)'; g.fillRect(10, 0, 3, 64); });
+    C2('vine', 32, 64, (g) => { g.strokeStyle = '#5a3a1c'; g.lineWidth = 5; g.beginPath(); g.moveTo(16, 0); g.bezierCurveTo(9, 20, 23, 44, 16, 64); g.stroke(); g.strokeStyle = 'rgba(200,160,100,0.35)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(15, 0); g.bezierCurveTo(8, 20, 22, 44, 15, 64); g.stroke();
+      g.fillStyle = '#5f9a3a'; for (const [x, y, a] of [[9, 10, 0.7], [23, 26, -0.7], [10, 44, 0.6], [22, 58, -0.5]]) { g.beginPath(); g.ellipse(x, y, 7, 3.5, a, 0, Math.PI * 2); g.fill(); } g.fillStyle = '#7fbf4a'; g.beginPath(); g.ellipse(22, 26, 3, 1.5, -0.7, 0, Math.PI * 2); g.fill(); });
+    C2('chain', 32, 64, (g) => { g.strokeStyle = '#8a8f9e'; g.lineWidth = 4; for (let y = 0; y < 64; y += 16) { g.beginPath(); g.ellipse(16, y + 8, 5, 8, 0, 0, Math.PI * 2); g.stroke(); } g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 1; for (let y = 0; y < 64; y += 16) { g.beginPath(); g.ellipse(15, y + 8, 4, 7, 0, Math.PI, Math.PI * 1.5); g.stroke(); } });
+    C2('roots', 64, 64, (g) => { // dirt underside with dangling roots (tiles sideways)
+      const r = g.createLinearGradient(0, 0, 0, 30); r.addColorStop(0, '#4a3420'); r.addColorStop(1, 'rgba(58,40,24,0)'); g.fillStyle = r;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 0); g.lineTo(64, 10); for (let x = 64; x >= 0; x -= 8) g.lineTo(x, 10 + ((x * 37) % 17)); g.closePath(); g.fill();
+      g.strokeStyle = '#5a3c20'; g.lineCap = 'round'; for (const [x, l, w] of [[7, 40, 3], [19, 26, 2], [30, 52, 3.5], [44, 30, 2], [56, 44, 3]]) { g.lineWidth = w; g.beginPath(); g.moveTo(x, 4); g.quadraticCurveTo(x + 5, l * 0.5, x - 2, l); g.stroke(); }
+      g.fillStyle = '#5f9a3a'; for (const [x, y] of [[12, 14], [36, 18], [52, 12]]) { g.beginPath(); g.ellipse(x, y, 5, 2.5, 0.4, 0, Math.PI * 2); g.fill(); } });
+    C2('mist', 64, 64, (g) => { const r = g.createLinearGradient(0, 0, 0, 64); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.12, 'rgba(255,255,255,0.45)'); r.addColorStop(0.3, 'rgba(255,255,255,0.92)'); r.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
     C2('bar', 8, 8, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 8, 8); });
   },
 
@@ -114,6 +125,40 @@ const ART2 = {
     const f = ATLAS[kit === 'forest' ? 'woodspikes' : 'metalspikes'][0];
     if (ceil) { g.translate(0, 64); g.scale(1, -1); }
     g.drawImage(spr, f[0], f[1], f[2], f[3], -2, 8, 68, 56);
+  },
+
+  /* supports so nothing floats: posts down to the ground (or vines/chains from above) under beams, hanging roots
+     under earth ledges with open air below */
+  buildDeco(scene, lv, kit, indoorAt) {
+    const out = [], solid = c => c === C.SOLID || c === C.VOID, add = o => { out.push(o); return o; };
+    const isOne = (x, y) => lv.cell(x, y) === C.ONEWAY;
+    const ground = (x, y, n) => { for (let k = 1; k <= n; k++) { const c = lv.cell(x, y + k); if (solid(c) || c === C.ONEWAY) return y + k; if (lv.cell(x, y + k) === C.SPIKE) return y + k; } return -1; };
+    const ceil = (x, y, n) => { for (let k = 1; k <= n; k++) { if (y - k < 0) return -1; if (solid(lv.cell(x, y - k))) return y - k; } return -1; };
+    for (let ty = 0; ty < lv.GH; ty++) for (let tx = 0; tx < lv.GW; tx++) {
+      // beams: one decision per run of '='
+      if (isOne(tx, ty) && !isOne(tx - 1, ty)) {
+        let tx1 = tx; while (isOne(tx1 + 1, ty)) tx1++;
+        const scrTop = Math.floor(ty / SH) * SH, inside = indoorAt(tx * T, ty * T);
+        const anchors = tx1 - tx >= 5 ? [tx, tx1] : [Math.round((tx + tx1) / 2)];
+        for (const ax of anchors) {
+          const gy = ground(ax, ty, 9), x = ax * T + (ax === tx && anchors.length > 1 ? 4 : ax === tx1 && anchors.length > 1 ? 12 : 8);
+          if (gy >= 0) add(scene.add.tileSprite(x, ty * T + 5, 4, (gy - ty) * T - 5, 'post').setOrigin(0.5, 0).setTileScale(0.125).setDepth(5));
+          else { const cy = ceil(ax, ty, ty - scrTop + 1), y0 = cy >= 0 ? (cy + 1) * T : scrTop * T;
+            for (const dx of anchors.length > 1 ? [0] : [-10, 10]) add(scene.add.tileSprite(x + dx, y0, 6, ty * T + 2 - y0, inside ? 'chain' : 'vine').setOrigin(0.5, 0).setTileScale(0.19).setDepth(5)); }
+        }
+        tx = tx1; continue;
+      }
+      // earth ledges with open air under them
+      if (lv.cell(tx, ty) === C.SOLID && !solid(lv.cell(tx, ty + 1)) && lv.cell(tx, ty + 1) !== C.LADDER && ty + 1 < lv.GH && !(solid(lv.cell(tx - 1, ty)) && !solid(lv.cell(tx - 1, ty + 1)) && lv.cell(tx - 1, ty) === C.SOLID && false)) {
+        const start = !(lv.cell(tx - 1, ty) === C.SOLID && !solid(lv.cell(tx - 1, ty + 1)));
+        if (!start) continue;
+        let tx1 = tx; while (lv.cell(tx1 + 1, ty) === C.SOLID && !solid(lv.cell(tx1 + 1, ty + 1))) tx1++;
+        if (indoorAt(tx * T, ty * T) && solid(lv.cell(tx, ty - 1))) { tx = tx1; continue; } // cave ceilings: leave as rock
+        add(scene.add.tileSprite(tx * T - 1, (ty + 1) * T - 1, (tx1 - tx + 1) * T + 2, 12, 'roots').setOrigin(0, 0).setTileScale(0.25, 0.19).setDepth(15));
+        tx = tx1;
+      }
+    }
+    return out;
   },
   /* the far panorama mirrored side by side so it tiles without a seam */
   mirrored(scene, key, out) {

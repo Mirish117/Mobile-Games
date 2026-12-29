@@ -149,7 +149,7 @@ STAGES['1-1'] = { id: '1-1', name: 'Verdant Hollow', kit: 'forest', song: 'fores
     '#                               ',
     '#               w               ',
     '#            ######             ',
-    '#      C           |m           ',
+    '#      C     ######|m           ',
     '##########H#########            ',
     '##########H#########            ',
     '##########H#########            '] },
@@ -181,13 +181,13 @@ STAGES['1-1'] = { id: '1-1', name: 'Verdant Hollow', kit: 'forest', song: 'fores
     '                               #',
     '                    q          #',
     '                 #######       #',
-    '    g                       G  #',
+    '    g            #######    G  #',
     '################################',
     '################################',
     '################################'] },
 ] };
 
-STAGES['1-2'] = { id: '1-2', name: 'Thorn Canopy', kit: 'forest', song: 'grove', screens: [
+STAGES['1-2'] = { id: '1-2', name: 'Thorn Canopy', kit: 'forest', song: 'canopy', screens: [
   { at: [0, 4], rows: [
     '#                               ',
     '#                               ',
@@ -350,7 +350,7 @@ STAGES['1-2'] = { id: '1-2', name: 'Thorn Canopy', kit: 'forest', song: 'grove',
     '################################'] },
 ] };
 
-STAGES['1-3'] = { id: '1-3', name: "Warlord's Camp", kit: 'forest', song: 'castle', screens: [
+STAGES['1-3'] = { id: '1-3', name: "Warlord's Camp", kit: 'forest', song: 'camp', screens: [
   { at: [0, 0], rows: [
     '#                               ',
     '#                               ',
@@ -363,7 +363,7 @@ STAGES['1-3'] = { id: '1-3', name: "Warlord's Camp", kit: 'forest', song: 'castl
     '#                  ######       ',
     '#                               ',
     '#             ####              ',
-    '#  P                    q       ',
+    '#  P          ####      q       ',
     '################################',
     '################################',
     '################################'] },
