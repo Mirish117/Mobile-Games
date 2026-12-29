@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const LEVEL_WORLD = (id) => parseInt(id, 10) - 1;
 const totalRunes = () => Object.keys(LEVELS).length * 3;
 
-const BUILD = 17; // must match version.json; shown on the title screen. Bump both on every release.
+const BUILD = 18; // must match version.json; shown on the title screen. Bump both on every release.
 function defSave() {
   return { v: 1, started: false, lives: 5, coins: 0, power: 0, world: 0, node: 'w1s', unlocked: 0, cleared: {}, runes: {},
     upg: { hearts: 0, blade: 0, dash: 0, boots: 0, magnet: 0, wind: 0, acorn: 0, scarf: 0 }, bag: [], cards: [], star: false, bonusHeart: false, won: false,
@@ -225,17 +225,21 @@ const App = {
     this.closePanel();
     AUDIO.play('title');
     const s = this.save;
+    const wn = WORLDS[Math.min(WORLDS.length - 1, s.world || 0)], motes = Array.from({ length: 18 }, (_, i) => `<i style="left:${(i * 53) % 100}%;bottom:${(i * 37) % 60}%;animation-delay:-${(i * 1.7) % 11}s;animation-duration:${9 + (i * 3) % 7}s;--d:${i % 2 ? 1 : -1}"></i>`).join('');
     $('title').innerHTML = `
-      <img class="thero" src="assets/hero.jpg" alt="">
+      <div class="tsky"></div><div class="tmid"></div><div class="trays"><b></b><b></b><b></b></div><div class="tfog"></div><div class="tmotes">${motes}</div>
+      <img class="thero" src="assets/hero_hd.webp" alt="">
+      <div class="tshade"></div>
       <div class="tcol">
-      <div class="logo"><div class="l2">DORAN</div><div class="l3">✦ The Sunlantern Saga ✦</div></div>
-      <div class="tbtns">
-        ${s.started ? `<button class="big" data-act="continue">▶ Continue</button>` : ''}
-        <button class="${s.started ? '' : 'big'}" data-act="new">${s.started ? 'New Game' : '▶ New Game'}</button>
+        <div class="logo"><div class="l0">— Doran's Quest —</div><div class="l2">DORAN</div><div class="lrule"><span></span>✦<span></span></div><div class="l3">The Sunlantern Saga</div></div>
+        <div class="tbtns">
+          ${s.started ? `<button class="big" data-act="continue"><span>▶ Continue</span><small>${wn ? wn.name + ' · ' : ''}${this.runeTotal()}/${totalRunes()} runes</small></button>` : ''}
+          <button class="${s.started ? 'sec' : 'big'}" data-act="new">${s.started ? 'New Game' : '<span>▶ Begin the Quest</span>'}</button>
+        </div>
+        <div class="topts"><button data-act="sfx">${s.sfx ? '🔊' : '🔇'} Sound</button><button data-act="music">${s.music ? '🎵' : '🚫'} Music</button></div>
+        ${s.won ? `<div class="won">★ Sunlantern restored · ${this.runeTotal()}/${totalRunes()} runes</div>` : ''}
       </div>
-      <div class="topts"><button data-act="sfx">${s.sfx ? '🔊' : '🔇'} Sound</button><button data-act="music">${s.music ? '🎵' : '🚫'} Music</button></div>
-      <div class="ver">build ${BUILD}</div>
-      ${s.won ? `<div class="won">★ Sunlantern restored · ${this.runeTotal()}/${totalRunes()} runes</div>` : ''}</div>`;
+      <div class="ver">build ${BUILD}</div>`;
     this.setMode('title');
   },
   showStory() {
