@@ -13,6 +13,7 @@ const ART2 = {
   canvas(scene, key, w, h, draw) { if (scene.textures.exists(key)) return; const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); scene.textures.addCanvas(key, c); },
 
   makeFx(scene) {
+    this.climbFrames(scene);
     const C2 = (k, w, h, f) => this.canvas(scene, k, w, h, f);
     C2('glow', 128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,0.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
     C2('dot', 32, 32, (g) => { const r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, '#fff'); r.addColorStop(0.5, 'rgba(255,255,255,0.8)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); });
@@ -40,13 +41,68 @@ const ART2 = {
     C2('vine', 32, 64, (g) => { g.strokeStyle = '#5a3a1c'; g.lineWidth = 5; g.beginPath(); g.moveTo(16, 0); g.bezierCurveTo(9, 20, 23, 44, 16, 64); g.stroke(); g.strokeStyle = 'rgba(200,160,100,0.35)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(15, 0); g.bezierCurveTo(8, 20, 22, 44, 15, 64); g.stroke();
       g.fillStyle = '#5f9a3a'; for (const [x, y, a] of [[9, 10, 0.7], [23, 26, -0.7], [10, 44, 0.6], [22, 58, -0.5]]) { g.beginPath(); g.ellipse(x, y, 7, 3.5, a, 0, Math.PI * 2); g.fill(); } g.fillStyle = '#7fbf4a'; g.beginPath(); g.ellipse(22, 26, 3, 1.5, -0.7, 0, Math.PI * 2); g.fill(); });
     C2('chain', 32, 64, (g) => { g.strokeStyle = '#8a8f9e'; g.lineWidth = 4; for (let y = 0; y < 64; y += 16) { g.beginPath(); g.ellipse(16, y + 8, 5, 8, 0, 0, Math.PI * 2); g.stroke(); } g.strokeStyle = 'rgba(255,255,255,0.3)'; g.lineWidth = 1; for (let y = 0; y < 64; y += 16) { g.beginPath(); g.ellipse(15, y + 8, 4, 7, 0, Math.PI, Math.PI * 1.5); g.stroke(); } });
-    C2('roots', 64, 64, (g) => { // dirt underside with dangling roots (tiles sideways)
-      const r = g.createLinearGradient(0, 0, 0, 30); r.addColorStop(0, '#4a3420'); r.addColorStop(1, 'rgba(58,40,24,0)'); g.fillStyle = r;
-      g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 0); g.lineTo(64, 10); for (let x = 64; x >= 0; x -= 8) g.lineTo(x, 10 + ((x * 37) % 17)); g.closePath(); g.fill();
-      g.strokeStyle = '#5a3c20'; g.lineCap = 'round'; for (const [x, l, w] of [[7, 40, 3], [19, 26, 2], [30, 52, 3.5], [44, 30, 2], [56, 44, 3]]) { g.lineWidth = w; g.beginPath(); g.moveTo(x, 4); g.quadraticCurveTo(x + 5, l * 0.5, x - 2, l); g.stroke(); }
-      g.fillStyle = '#5f9a3a'; for (const [x, y] of [[12, 14], [36, 18], [52, 12]]) { g.beginPath(); g.ellipse(x, y, 5, 2.5, 0.4, 0, Math.PI * 2); g.fill(); } });
+    C2('roots', 64, 64, (g) => { // dark earth underside with a few thin dangling roots (tiles sideways)
+      const r = g.createLinearGradient(0, 0, 0, 18); r.addColorStop(0, 'rgba(40,28,18,0.95)'); r.addColorStop(1, 'rgba(40,28,18,0)'); g.fillStyle = r;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 0); for (let x = 64; x >= 0; x -= 4) g.lineTo(x, 6 + ((x * 37) % 9)); g.closePath(); g.fill();
+      g.lineCap = 'round';
+      for (const [x, l, w] of [[9, 30, 2.2], [23, 18, 1.4], [34, 40, 2.4], [47, 22, 1.5], [58, 34, 2]]) {
+        g.strokeStyle = 'rgba(52,36,22,0.95)'; g.lineWidth = w; g.beginPath(); g.moveTo(x, 2); g.bezierCurveTo(x + 4, l * 0.35, x - 3, l * 0.7, x + 1, l); g.stroke();
+        g.strokeStyle = 'rgba(120,90,60,0.35)'; g.lineWidth = w * 0.4; g.beginPath(); g.moveTo(x - 0.6, 2); g.bezierCurveTo(x + 3.4, l * 0.35, x - 3.6, l * 0.7, x + 0.4, l); g.stroke();
+      }
+      g.fillStyle = 'rgba(70,110,50,0.7)'; for (const [x, y] of [[16, 9], [41, 11]]) { g.beginPath(); g.ellipse(x, y, 3, 1.5, 0.4, 0, Math.PI * 2); g.fill(); } });
     C2('mist', 64, 64, (g) => { const r = g.createLinearGradient(0, 0, 0, 64); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.12, 'rgba(255,255,255,0.45)'); r.addColorStop(0.3, 'rgba(255,255,255,0.92)'); r.addColorStop(1, 'rgba(255,255,255,1)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
     C2('bar', 8, 8, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 8, 8); });
+  },
+
+
+  /* Doran climbing, seen from behind (the sheet has no back view): cape, hair, sword hilt over the shoulder,
+     alternating reach. Painted at the sheet's pixel density with the same dark outline. */
+  climbFrames(scene) {
+    for (const k of [0, 1]) this.canvas(scene, 'climb' + k, 72, 100, (out) => {
+      const A = document.createElement('canvas'); A.width = 72; A.height = 100; const g = A.getContext('2d');
+      const body = (g) => {
+        const lim = (x0, y0, x1, y1, w, col) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); };
+        // legs: one straight, one stepping up
+        lim(29, 64, 28, 84, 9, '#2c2833'); lim(28, 84, 28, 92, 10, '#5a3a22'); g.fillStyle = '#3a2414'; g.fillRect(22, 92, 12, 4);
+        lim(43, 64, 46, 72, 9, '#2c2833'); lim(46, 72, 44, 82, 9, '#2c2833'); lim(44, 80, 44, 86, 10, '#5a3a22'); g.fillStyle = '#3a2414'; g.fillRect(38, 85, 12, 4);
+        // arms: one reaching high, one gripping lower (sleeve, then gauntlet)
+        lim(22, 34, 18, 18, 8, '#5b5c66'); lim(18, 18, 17, 8, 7, '#8a8c96'); g.fillStyle = '#c98f6a'; g.beginPath(); g.arc(17, 6, 3.5, 0, 7); g.fill();
+        lim(50, 34, 54, 30, 8, '#5b5c66'); lim(54, 30, 54, 22, 7, '#8a8c96'); g.fillStyle = '#c98f6a'; g.beginPath(); g.arc(54, 20, 3.5, 0, 7); g.fill();
+        // torso
+        g.fillStyle = '#2a2430'; g.fillRect(22, 30, 28, 34);
+        // cape: crimson, folds, tattered hem
+        const cg = g.createLinearGradient(0, 30, 0, 76); cg.addColorStop(0, '#8e2228'); cg.addColorStop(1, '#4a1014'); g.fillStyle = cg;
+        g.beginPath(); g.moveTo(19, 31); g.quadraticCurveTo(36, 26, 53, 31); g.lineTo(57, 70);
+        for (let x = 57; x >= 15; x -= 6) g.lineTo(x, 70 + ((x * 7) % 5) + (x % 12 ? 4 : 0));
+        g.lineTo(15, 70); g.closePath(); g.fill();
+        g.strokeStyle = 'rgba(30,6,8,0.55)'; g.lineWidth = 2; for (const x of [28, 36, 45]) { g.beginPath(); g.moveTo(x, 36); g.quadraticCurveTo(x + 2, 54, x - 1, 70); g.stroke(); }
+        g.strokeStyle = 'rgba(255,140,120,0.25)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(22, 34); g.quadraticCurveTo(24, 52, 20, 68); g.stroke();
+        // pauldron
+        const pg = g.createRadialGradient(50, 30, 1, 50, 31, 9); pg.addColorStop(0, '#c8cad2'); pg.addColorStop(1, '#5f616b'); g.fillStyle = pg; g.beginPath(); g.ellipse(50, 32, 9, 6, 0.2, 0, 7); g.fill();
+      };
+      g.save(); if (k) { g.translate(72, 0); g.scale(-1, 1); } body(g); g.restore();
+      // sword hilt over the left shoulder (does not swap sides)
+      g.strokeStyle = '#5a3a1e'; g.lineWidth = 4.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(26, 28); g.lineTo(21, 12); g.stroke();
+      g.strokeStyle = '#a7aab5'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(19, 29); g.lineTo(33, 25); g.stroke();
+      g.fillStyle = '#b9bcc6'; g.beginPath(); g.arc(20.5, 10, 3.2, 0, 7); g.fill();
+      // head from behind: hair with highlights, ears
+      g.fillStyle = '#c98f6a'; g.beginPath(); g.ellipse(27, 21, 2.5, 3.5, 0, 0, 7); g.ellipse(45, 21, 2.5, 3.5, 0, 0, 7); g.fill();
+      g.fillStyle = '#3a2416'; g.beginPath(); g.ellipse(36, 18, 10, 12, 0, 0, 7); g.fill();
+      g.beginPath(); g.moveTo(27, 22); g.lineTo(30, 31); g.lineTo(36, 28); g.lineTo(42, 31); g.lineTo(45, 22); g.closePath(); g.fill();
+      g.strokeStyle = '#6a4426'; g.lineWidth = 1.6; for (const [x0, x1] of [[31, 29], [35, 34], [39, 41], [42, 44]]) { g.beginPath(); g.moveTo(x0, 9); g.quadraticCurveTo(x0 + 1, 18, x1, 27); g.stroke(); }
+      // painterly finish: light from the upper left, shade at the bottom, fine grain like the hand-painted sheet
+      g.save(); g.globalCompositeOperation = 'source-atop';
+      const lg = g.createLinearGradient(10, 0, 62, 100); lg.addColorStop(0, 'rgba(255,236,200,0.22)'); lg.addColorStop(0.5, 'rgba(255,236,200,0)'); lg.addColorStop(1, 'rgba(10,4,20,0.35)'); g.fillStyle = lg; g.fillRect(0, 0, 72, 100);
+      g.restore();
+      const id = g.getImageData(0, 0, 72, 100), d = id.data; let sd = 7 + k;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 20) { sd = (sd * 16807) % 2147483647; const n = ((sd % 1000) / 1000 - 0.5) * 22; d[i] = Math.max(0, Math.min(255, d[i] + n)); d[i + 1] = Math.max(0, Math.min(255, d[i + 1] + n)); d[i + 2] = Math.max(0, Math.min(255, d[i + 2] + n)); }
+      g.putImageData(id, 0, 0);
+      // outline: dark silhouette behind, 2 px
+      out.save();
+      for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]]) out.drawImage(A, dx, dy);
+      out.globalCompositeOperation = 'source-in'; out.fillStyle = '#140e16'; out.fillRect(0, 0, 72, 100); out.restore();
+      out.drawImage(A, 0, 0);
+    });
   },
 
   /* ── terrain ── */
@@ -154,7 +210,7 @@ const ART2 = {
         if (!start) continue;
         let tx1 = tx; while (lv.cell(tx1 + 1, ty) === C.SOLID && !solid(lv.cell(tx1 + 1, ty + 1))) tx1++;
         if (indoorAt(tx * T, ty * T) && solid(lv.cell(tx, ty - 1))) { tx = tx1; continue; } // cave ceilings: leave as rock
-        add(scene.add.tileSprite(tx * T - 1, (ty + 1) * T - 1, (tx1 - tx + 1) * T + 2, 12, 'roots').setOrigin(0, 0).setTileScale(0.25, 0.19).setDepth(15));
+        add(scene.add.tileSprite(tx * T - 1, (ty + 1) * T - 1, (tx1 - tx + 1) * T + 2, 12, 'roots').setOrigin(0, 0).setTileScale(0.25, 0.22).setDepth(15));
         tx = tx1;
       }
     }
