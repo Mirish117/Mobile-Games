@@ -59,7 +59,7 @@ const ART2 = {
     C2('icicle', 32, 64, (g) => { const r = g.createLinearGradient(0, 0, 32, 0); r.addColorStop(0, '#9fd8f0'); r.addColorStop(0.5, '#f0fcff'); r.addColorStop(1, '#6fb8dc'); g.fillStyle = r; g.beginPath(); g.moveTo(2, 0); g.lineTo(30, 0); g.lineTo(16, 64); g.closePath(); g.fill(); g.strokeStyle = 'rgba(40,90,130,0.7)'; g.lineWidth = 2; g.stroke(); });
     C2('bubble', 32, 32, (g) => { g.strokeStyle = 'rgba(220,250,255,0.9)'; g.lineWidth = 2.5; g.beginPath(); g.arc(16, 16, 12, 0, 7); g.stroke(); g.fillStyle = 'rgba(160,230,255,0.25)'; g.fill(); g.fillStyle = 'rgba(255,255,255,0.9)'; g.beginPath(); g.ellipse(11, 10, 4, 2.5, -0.6, 0, 7); g.fill(); });
     C2('streak', 64, 8, (g) => { const r = g.createLinearGradient(0, 0, 64, 0); r.addColorStop(0, 'rgba(255,255,255,0)'); r.addColorStop(0.5, 'rgba(255,255,255,0.85)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 3, 64, 2); });
-    C2('dark', 256, 256, (g) => { const r = g.createRadialGradient(128, 128, 18, 128, 128, 128); r.addColorStop(0, 'rgba(0,0,0,0)'); r.addColorStop(0.55, 'rgba(0,0,0,0.35)'); r.addColorStop(1, 'rgba(0,0,0,1)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
+    C2('dark', 256, 256, (g) => { const r = g.createRadialGradient(128, 128, 17, 128, 128, 128); r.addColorStop(0, 'rgba(4,2,10,0)'); r.addColorStop(0.135, 'rgba(4,2,10,0.45)'); r.addColorStop(0.28, 'rgba(4,2,10,0.8)'); r.addColorStop(0.42, 'rgba(4,2,10,0.95)'); r.addColorStop(1, 'rgba(4,2,10,1)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
     C2('bar', 8, 8, (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 8, 8); });
   },
 
