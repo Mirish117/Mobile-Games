@@ -20,7 +20,7 @@ function clone(g) {
 }
 const NOI = { l: 0, r: 0, u: 0, d: 0, jump: 0, jumpP: 0, atk: 0, atkP: 0, dashP: 0 };
 const ACTIONS = [];
-for (const dir of [1, -1, 0]) for (const runup of [0, 10]) for (const jump of [0, 6, 13, 40]) for (const dash of [0, 1]) {
+for (const dir of [1, -1, 0]) for (const runup of [0, 10]) for (const jump of [0, 6, 13, 40]) for (const dash of process.env.NODASH ? [0] : [0, 1]) {
   if (dir === 0 && (runup || dash)) continue; if (!jump && runup) continue;
   ACTIONS.push({ dir, runup, jump, dash });
 }
