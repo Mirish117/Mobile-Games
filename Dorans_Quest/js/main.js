@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const LEVEL_WORLD = (id) => parseInt(id, 10) - 1;
 const totalRunes = () => Object.keys(LEVELS).length * 3;
 
-const BUILD = 13; // must match version.json; shown on the title screen. Bump both on every release.
+const BUILD = 14; // must match version.json; shown on the title screen. Bump both on every release.
 function defSave() {
   return { v: 1, started: false, lives: 5, coins: 0, power: 0, world: 0, node: 'w1s', unlocked: 0, cleared: {}, runes: {},
     upg: { hearts: 0, blade: 0, dash: 0, boots: 0, magnet: 0, wind: 0, acorn: 0, scarf: 0 }, bag: [], cards: [], star: false, bonusHeart: false, won: false,
@@ -50,6 +50,7 @@ const App = {
   init() {
     this.cv = $('cv'); this.ctx = this.cv.getContext('2d');
     this.save = this.load();
+    FX.init(this.cv); JUICE.enabled = this.save.shake !== false; // HD-2D post-processing + feel settings
     AUDIO.setSfx(this.save.sfx); AUDIO.setMusic(this.save.music);
     this.map = new WorldMap(this);
     this.resize(); addEventListener('resize', () => this.resize()); addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
@@ -61,11 +62,12 @@ const App = {
     $('pauseBtn').addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); AUDIO.init(); if (this.state === 'level' && !this.run.dead && !this.run.clear) this.togglePause(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden && this.state === 'level' && !this.paused && this.run && !this.run.clear && !this.run.dead) this.togglePause(); });
     SPR.load(() => { this.makeIcons(); this.showTitle(); $('loading').classList.add('hidden'); });
-    let last = performance.now(), acc = 0;
+    // fixed 60 Hz simulation, rendered every display frame with interpolation (smooth on 60/90/120 Hz screens)
     const loop = (t) => {
-      acc += Math.min(100, t - last); last = t;
-      while (acc >= 1000 / 60) { this.step(); acc -= 1000 / 60; }
-      this.render(); requestAnimationFrame(loop);
+      const t0 = performance.now();
+      CLOCK.tick(t, () => this.step());
+      this.render(); FX.frameTime(performance.now() - t0 + (CLOCK.frameDt * 1000 > 20 ? CLOCK.frameDt * 1000 - 16.7 : 0));
+      requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
@@ -129,6 +131,7 @@ const App = {
     this.cv.width = Math.round(cw * d); this.cv.height = Math.round(ch * d);
     this.cv.style.width = cw + 'px'; this.cv.style.height = ch + 'px';
     this.VH = 240; const S = this.cv.height / 240; this.VW = this.cv.width / S;
+    FX.resize();
     ART.setScale(S);
     $('rotate').classList.toggle('hidden', !(H > W * 1.1) || this.state === 'title');
   },
@@ -186,7 +189,7 @@ const App = {
     const inp = Input.read();
     if (this.state === 'level' && this.run) {
       if (inp.startP && !this.run.dead && !this.run.clear) { this.togglePause(); return; }
-      if (!this.paused && !this.panelOpen) { this.run.vw = this.cv.width / (this.cv.height / 200); this.run.update(inp); this.updHud(); }
+      if (!this.paused && !this.panelOpen) { JUICE.step(CLOCK.dt); this.run.vw = this.cv.width / (this.cv.height / 200); this.run.update(inp); this.updHud(); }
     } else if (this.state === 'map') {
       if (this.panelOpen) { if (inp.startP) { this.closePanel(); this.mapChanged(); } }
       else if (inp.startP) this.act('menu');
@@ -197,15 +200,18 @@ const App = {
     const ctx = this.ctx; ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high'; ctx.setTransform(1, 0, 0, 1, 0, 0);
     const LV = 200, SL = this.cv.height / LV, SM = this.cv.height / 240;
     if (!SPR.ready) { ctx.fillStyle = '#0d0a18'; ctx.fillRect(0, 0, this.cv.width, this.cv.height); return; }
-    if (this.state === 'level' && this.run) { ART.setScale(SL); this.run.vw = this.cv.width / SL; this.run.draw(ctx, this.cv.width / SL, LV); }
+    let look = 'map', lights = [];
+    if (this.state === 'level' && this.run) { ART.setScale(SL); this.run.vw = this.cv.width / SL; this.run.draw(ctx, this.cv.width / SL, LV, this.paused || this.panelOpen ? 1 : CLOCK.alpha); look = this.run.style; lights = this.run.lights || []; }
     else if (this.state === 'map') { ART.setScale(SM); this.map.draw(ctx, this.VW, this.VH); }
     else { ctx.fillStyle = '#0d0a18'; ctx.fillRect(0, 0, this.cv.width, this.cv.height); }
+    FX.present(look, lights, CLOCK.time);
   },
 
   /* ── screens ── */
   show(id, on) { $(id).classList.toggle('hidden', !on); },
   setMode(mode) {
     this.state = mode;
+    GSM.go({ title: GSM.S.MENU, map: GSM.S.MAP, level: GSM.S.PLAYING }[mode] || GSM.S.MENU);
     this.show('hud', mode === 'level'); this.show('touch', mode === 'level'); $('touch').classList.toggle('btnmode', this.save.controls === 'buttons'); this.show('pauseBtn', mode === 'level');
     this.show('mapTop', mode === 'map'); this.show('mapBot', mode === 'map'); this.show('title', mode === 'title');
     if (this.clearTouch) this.clearTouch();
@@ -322,7 +328,7 @@ const App = {
     const s = this.save;
     s.lives--; s.power = 0; s.arcane = 0; this.persist();
     if (s.lives <= 0) {
-      AUDIO.play('over');
+      AUDIO.play('over'); GSM.go(GSM.S.GAMEOVER);
       this.panel(`<h2>Game over</h2><p>Doran dusts himself off. Your coins, upgrades and cleared levels are safe.</p><button class="big" data-act="gameover">Back to the map ▶</button>`);
       return;
     }
@@ -331,7 +337,7 @@ const App = {
   },
   showEnding() {
     const s = this.save, rt = this.runeTotal(), all = rt >= totalRunes();
-    AUDIO.play('title');
+    AUDIO.play('title'); GSM.go(GSM.S.VICTORY);
     this.panel(`<h2>The Sunlantern shines again!</h2><div class="cards"><img src="${this.icons.shard}"><img src="${this.icons.shard}"><img src="${this.icons.shard}"></div>
       <p>Morvax the Bog King has fled into the marshes, and light returns to Aldermere. The village throws a festival in Doran's honor.</p>
       <p class="stats">Runes ${rt}/${totalRunes()} · Enemies bopped ${s.stats.enemies} · Tumbles ${s.stats.deaths}</p>
@@ -341,12 +347,15 @@ const App = {
   togglePause() {
     if (this.state !== 'level') return;
     this.paused = !this.paused;
+    GSM.go(this.paused ? GSM.S.PAUSED : GSM.S.PLAYING);
     if (this.paused) {
+      const s = this.save;
       AUDIO.sfx('select');
       this.panel(`<h2>Paused</h2><p class="lvl">${this.run.id} · ${LEVELS[this.run.id].name}</p>
         <button class="big" data-act="resume">Resume ▶</button><button data-act="restart">Restart level</button><button data-act="exitLevel">Exit to map</button>
         <div class="row"><button data-act="sfx">${this.save.sfx ? '🔊' : '🔇'} Sound</button><button data-act="music">${this.save.music ? '🎵' : '🚫'} Music</button></div>
         <button data-act="controls">Controls: ${this.save.controls === 'buttons' ? '◀ ▶ Buttons' : 'Thumb-stick'}</button>
+        <div class="row"><button data-act="gfx">✨ Graphics: ${({ auto: 'Auto', high: 'High', medium: 'Medium', low: 'Low', off: 'Off' })[FX.setting]}${FX.ok ? '' : ' (n/a)'}</button><button data-act="shake">${s.shake !== false ? '📳' : '🚫'} Shake</button></div>
         <p class="help"><b>Left thumb</b> move (push far to sprint) · <b>⤒</b> jump (hold = higher) · <b>⚔</b> sword · <b>»</b> dash (invincible while dashing).<br>Knights block hits from the front: dash past and strike from behind.<br>Blade Arts from the Merchant's Camp change your sword: fire burns, ice freezes, wind blasts, stone breaks shields.<br>Wind Elixir: an extra mid-air jump, and hold jump while falling to glide on your cape. Hold jump when landing on a mushroom to bounce higher.</p>`, true);
     } else this.closePanel();
   },
@@ -389,6 +398,8 @@ const App = {
       case 'sfx': s.sfx = !s.sfx; AUDIO.setSfx(s.sfx); this.persist(); this.refreshPanel(); break;
       case 'music': s.music = !s.music; AUDIO.setMusic(s.music); this.persist(); this.refreshPanel(); break;
       case 'enter': this.enterNode(); break;
+      case 'gfx': { const order = ['auto', 'high', 'medium', 'low', 'off']; FX.setQuality(order[(order.indexOf(FX.setting) + 1) % order.length]); AUDIO.sfx('select'); this.refreshPanel(); break; }
+      case 'shake': s.shake = s.shake === false; JUICE.enabled = s.shake; this.persist(); AUDIO.sfx('select'); this.refreshPanel(); break;
       case 'controls': s.controls = s.controls === 'buttons' ? 'stick' : 'buttons'; $('touch').classList.toggle('btnmode', s.controls === 'buttons'); this.persist(); this.refreshPanel(); break;
       case 'items': if (!this.panelOpen) this.openItems(); break;
       case 'menu':
@@ -396,6 +407,7 @@ const App = {
         this.panel(`<h2>Menu</h2><p class="stats">Runes ${this.runeTotal()}/${totalRunes()} · Lives ${s.lives} · Coins ${s.coins}</p>
           <button class="big" data-act="close">Back to the map</button>
           <div class="row"><button data-act="sfx">${s.sfx ? '🔊' : '🔇'} Sound</button><button data-act="music">${s.music ? '🎵' : '🚫'} Music</button></div>
+          <div class="row"><button data-act="gfx">✨ Graphics: ${({ auto: 'Auto', high: 'High', medium: 'Medium', low: 'Low', off: 'Off' })[FX.setting]}${FX.ok ? '' : ' (n/a)'}</button><button data-act="shake">${s.shake !== false ? '📳' : '🚫'} Shake</button></div>
           <button data-act="title">Title screen</button>
           <p class="help">Tip: levels you've cleared can be replayed to hunt for missed Rune Coins.</p>`); break;
       case 'title': this.closePanel(); this.showTitle(); break;
