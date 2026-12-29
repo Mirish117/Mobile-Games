@@ -110,7 +110,7 @@ class Run {
   reset(first) {
     this.t = this.base.map(r => r.slice());
     this.ents = []; this.parts = []; this.bumps = new Map(); this.multi = new Map();
-    this.locked = false; this.boss = null; this.clear = null; this.dead = null; this.shake = 0; this.doneCalled = false; this.goalLit = 0; this.camY = null;
+    this.ao = null; this.locked = false; this.boss = null; this.clear = null; this.dead = null; this.shake = 0; this.doneCalled = false; this.goalLit = 0; this.camY = null;
     for (const s of this.spawns) { if (s.c === 'R' && this.runes[s.i]) continue; this.spawn(s); }
     const st = this.checkpoint || this.start;
     const p = this.player = {
@@ -229,7 +229,9 @@ class Run {
     const p0 = this.player; p0._px = p0.x; p0._py = p0.y; this._pcam = this.cam; this._pcamY = this.camY;
     for (const e of this.ents) { e._px = e.x; e._py = e.y; }
     if (this.shake > 0) { JUICE.addTrauma(Math.min(0.6, this.shake / 18)); this.shake = 0; } // legacy shake requests become trauma
-    if (JUICE.hitstop > 0 && !this.dead && !this.clear) { JUICE.hitstop--; return; } // hit-stop: the world freezes for a few frames
+    if (JUICE.hitstop > 0 && !this.dead && !this.clear) { // hit-stop: the world freezes for a few frames, but button presses are kept
+      JUICE.hitstop--; if (inp.jumpP) p0.jbuf = 8; if (inp.actP) p0.abuf = 12; if (inp.dashP) p0.dashQ = 8; return;
+    }
     this.frame++;
     if (this.dead) { this.updDead(); this.updParts(); return; }
     if (this.clear) { this.updClear(); this.updParts(); return; }
@@ -315,10 +317,11 @@ class Run {
     if (inp.jumpP && !stunned) p.jbuf = 8; else if (p.jbuf > 0) p.jbuf--;
     if (inp.actP && !stunned) p.abuf = 12; else if (p.abuf > 0) p.abuf--;
     if (p.atk <= 0) { if (p.comboT > 0) p.comboT--; else p.combo = 0; }
+    const dashReq = inp.dashP || p.dashQ > 0; if (p.dashQ > 0) p.dashQ--;
     const recovering = p.atk > 0 && p.combo && p.atk <= ATK[p.combo - 1].cancel; // late in a swing: may cancel
     // ── transitions, in priority order ──
     if (stunned) this.setPS('hurt');
-    else if (inp.dashP && p.dashCd <= 0 && p.dash <= 0) { if (dir) p.face = dir; this.setPS('dash'); } // dash cancels any attack
+    else if (dashReq && p.dashCd <= 0 && p.dash <= 0) { if (dir) p.face = dir; p.dashQ = 0; this.setPS('dash'); } // dash cancels any attack
     else if (p.state === 'hurt') this.setPS(p.onGround ? 'idle' : 'fall');
     // buffered attack → next hit of the combo as soon as the current swing reaches its cancel window
     if (p.abuf > 0 && p.dash <= 0 && !stunned && (p.atk <= 0 || recovering)) {
@@ -953,15 +956,12 @@ class Run {
     const J = JUICE.shake(CLOCK.time); // trauma shake: offset + a touch of camera roll
     this.lights = []; this.viewCam = cam; this.viewCamY = camY; this.viewShake = J;
     SPR.background(ctx, sty, cam, camY, VW, VH, f);
-    this.drawDepthLayer(ctx, VW, VH, cam, camY, 0); // HD-2D middle distance (parallax)
     ctx.save(); ctx.translate(VW / 2, VH / 2); ctx.rotate(J.r); ctx.translate(-VW / 2 - cam + J.x, -VH / 2 - camY + J.y);
     const x0 = Math.max(0, Math.floor(cam / TS) - 2), x1 = Math.min(this.w - 1, Math.floor((cam + VW) / TS) + 2);
     const L = cam - 80, R = cam + VW + 80;
     const prop = (d) => { const s = (PROP_H[d.k] || 14) / SPR.size(d.k, 0)[1]; SPR.draw(ctx, d.k, 0, d.x, d.y, s, 1); };
     for (const d of this.deco) if (d.layer === 0 && d.x > L && d.x < R) prop(d);
     const hz = st.hazard;
-    // terrain casts a soft drop shadow onto the scenery behind it (2.5D depth)
-    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath();
     for (let ty = 0; ty < ROWS; ty++) for (let tx = x0; tx <= x1; tx++) { const c = this.t[ty][tx]; if (isTerr(c) && !isSlope(c) && (!isTerr(this.tile(tx + 1, ty)) || !isTerr(this.tile(tx, ty + 1)))) ctx.rect(tx * TS + 3, ty * TS + 4, TS, TS); }
     ctx.fill();
     for (let ty = 0; ty < ROWS; ty++) for (let tx = x0; tx <= x1; tx++) {
@@ -1024,25 +1024,46 @@ class Run {
     this.drawParts(ctx);
     ctx.restore();
     ART.drawAmbient(ctx, st.amb, cam, VW, VH, f);
-    this.drawDepthLayer(ctx, VW, VH, cam, camY, 1); // foreground occluders pass in front (parallax > 1)
     if (!FX.active()) ART.vignette(ctx, VW, VH, !!st.dark);
     this.gatherLights(VW, VH);
   }
-  /* ambient occlusion: shadow under overhangs and in inner corners */
-  drawAO(ctx, x0, x1) {
-    for (let ty = 1; ty < ROWS; ty++) for (let tx = x0; tx <= x1; tx++) {
+  /* ambient occlusion: soft shadow under overhangs and in inner corners. Found once per level, drawn with cached gradients */
+  aoGrad(kind) {
+    const k = 'ao' + kind; if (Run[k]) return Run[k];
+    const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d');
+    const gr = kind === 'top' ? g.createLinearGradient(0, 0, 0, 32) : kind === 'left' ? g.createLinearGradient(0, 0, 32, 0) : g.createLinearGradient(32, 0, 0, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,0.3)'); gr.addColorStop(0.55, 'rgba(0,0,0,0.08)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return (Run[k] = c);
+  }
+  buildAO() {
+    this.ao = [];
+    for (let ty = 1; ty < ROWS; ty++) for (let tx = 0; tx < this.w; tx++) {
       const c = this.t[ty][tx]; if (isTerr(c) || c === 'w') continue;
-      const X = tx * TS, Y = ty * TS;
-      if (isTerr(this.tile(tx, ty - 1)) && !isSlope(this.tile(tx, ty - 1))) for (let i = 0; i < 4; i++) { ctx.fillStyle = `rgba(0,0,0,${0.22 - i * 0.05})`; ctx.fillRect(X, Y + i * 2.5, TS, 2.5); }
-      const below = isTerr(this.tile(tx, ty + 1));
-      if (below && isTerr(this.tile(tx - 1, ty)) && !isSlope(this.tile(tx - 1, ty))) for (let i = 0; i < 3; i++) { ctx.fillStyle = `rgba(0,0,0,${0.16 - i * 0.05})`; ctx.fillRect(X + i * 2.5, Y, 2.5, TS); }
-      if (below && isTerr(this.tile(tx + 1, ty)) && !isSlope(this.tile(tx + 1, ty))) for (let i = 0; i < 3; i++) { ctx.fillStyle = `rgba(0,0,0,${0.16 - i * 0.05})`; ctx.fillRect(X + TS - (i + 1) * 2.5, Y, 2.5, TS); }
+      const up = this.tile(tx, ty - 1); if (isTerr(up) && !isSlope(up)) this.ao.push([tx, ty, 'top']);
+      if (isTerr(this.tile(tx, ty + 1))) { const l = this.tile(tx - 1, ty), r = this.tile(tx + 1, ty); if (isTerr(l) && !isSlope(l)) this.ao.push([tx, ty, 'left']); if (isTerr(r) && !isSlope(r)) this.ao.push([tx, ty, 'right']); }
     }
+  }
+  drawAO(ctx, x0, x1) {
+    if (!this.ao) this.buildAO();
+    for (const [tx, ty, k] of this.ao) { if (tx < x0 || tx > x1) continue; const X = tx * TS, Y = ty * TS; if (k === 'top') ctx.drawImage(this.aoGrad('top'), X, Y, TS, 11); else if (k === 'left') ctx.drawImage(this.aoGrad('left'), X, Y, 8, TS); else ctx.drawImage(this.aoGrad('right'), X + TS - 8, Y, 8, TS); }
   }
   /* HD-2D depth: layer 0 = misty silhouettes behind the action (parallax 0.45), layer 1 = dark blurred occluders in front (parallax 1.5) */
   drawDepthLayer(ctx, VW, VH, cam, camY, layer) {
+    if (layer === 0) { // cached strip: drawn once per world style, then just copied with parallax
+      const key = 'mid_' + this.style + '_' + Math.round(ART.S * 4);
+      if (!Run.strips) Run.strips = {};
+      let strip = Run.strips[key];
+      if (!strip) {
+        const SW = 600, S = ART.S; strip = document.createElement('canvas'); strip.width = Math.ceil(SW * S); strip.height = Math.ceil(VH * S);
+        const g = strip.getContext('2d'); g.scale(S, S); this.drawDepthLayer(g, SW, VH, 0, 0, 2); Run.strips[key] = strip; strip.sw = SW;
+      }
+      const par = 0.45, off = -((cam * par) % strip.sw), yo = -camY * 0.3;
+      for (let x = off; x < VW; x += strip.sw) ctx.drawImage(strip, x, yo, strip.sw, VH);
+      return;
+    }
+    if (layer === 2) layer = 0; // render the strip contents
     const look = (FX.LOOK[this.style] || {}), fog = look.fog || [0.4, 0.45, 0.6], kind = { forest: 'tree', grove: 'stal', ruins: 'col', halls: 'stal', castle: 'spire', crypt: 'col', glacier: 'ice', glacierdeep: 'stal' }[this.style] || 'col';
-    const par = layer ? 1.5 : 0.45, sp = layer ? 520 : 150, ox = cam * par, i0 = Math.floor(ox / sp) - 1, i1 = Math.floor((ox + VW) / sp) + 1;
+    const par = layer ? 1.5 : 0.45, sp = layer ? 520 : 150, ox = cam * par, i0 = 0, i1 = Math.floor(VW / sp) - 1;
     const yo = -camY * (layer ? 1.2 : 0.3);
     ctx.save();
     for (let i = i0; i <= i1; i++) {
@@ -1056,7 +1077,7 @@ class Run {
         else { ctx.rect(x, y, w * 0.35, hh); ctx.rect(x + w * 0.5, y + hh * 0.3, w * 0.25, hh); }
         ctx.fill();
       } else { // far: silhouettes tinted by the fog colour (atmospheric perspective)
-        const col = `rgba(${Math.round(fog[0] * 60)},${Math.round(fog[1] * 60)},${Math.round(fog[2] * 70)},${0.42 + h * 0.18})`, base = VH * 0.82 + yo;
+        const col = `rgba(${Math.round(fog[0] * 60)},${Math.round(fog[1] * 60)},${Math.round(fog[2] * 70)},${0.26 + h * 0.12})`, base = VH * 0.82 + yo;
         ctx.fillStyle = col; ctx.beginPath();
         if (kind === 'tree') { const th = 70 + h * 60, w = 16 + h * 10; ctx.rect(x - 2, base - 10, 4, 50); for (let k = 0; k < 3; k++) { const ty = base - th + k * th * 0.28, ww = w * (0.55 + k * 0.3); ctx.moveTo(x, ty - 8); ctx.lineTo(x + ww, ty + th * 0.34); ctx.lineTo(x - ww, ty + th * 0.34); ctx.closePath(); } }
         else if (kind === 'stal') { const w = 8 + h * 10, l = 30 + h * 50; ctx.moveTo(x - w, -2); ctx.lineTo(x + w, -2); ctx.lineTo(x, l + yo * 0.5); ctx.closePath(); if (h2 > 0.5) { ctx.moveTo(x + 40 - w, base + 40); ctx.lineTo(x + 40 + w, base + 40); ctx.lineTo(x + 40, base - l * 0.8); ctx.closePath(); } }
@@ -1104,16 +1125,12 @@ class Run {
     if (gy == null) return;
     const hgt = Math.max(0, gy - footY), a = Math.max(0, 0.32 - hgt * 0.006), s = Math.max(0.35, 1 - hgt / 90);
     ctx.fillStyle = `rgba(0,0,0,${a})`; ART.blob(ctx, x, gy, w * 0.55 * s, 1.7 * s); ctx.fill();
-    let best = null, bd = 120;
-    for (const d of this.deco) if (/lamp|brazier|torch|lantern/.test(d.k)) { const dd = Math.abs(d.x - x); if (dd < bd) { bd = dd; best = d; } }
-    if (best && hgt < 20) { const dir = Math.sign(x - best.x) || 1, len = 10 + (120 - bd) * 0.18; ctx.save(); ctx.translate(x, gy); ctx.transform(1, 0, dir * -0.9, 0.22, 0, 0); ctx.fillStyle = `rgba(0,0,0,${0.22 * (1 - bd / 120)})`; ART.blob(ctx, 0, -len / 2, w * 0.4, len / 2); ctx.fill(); ctx.restore(); }
   }
   /* rim light: a light-coloured copy of the sprite peeks out on the side facing the key light */
   rim(ctx, key, i, x, y, scale, face, alpha) {
     if (!SPR.drawTint) return;
-    const col = RIM[this.style] || '#ffe6c0'; let lx = 0.7, ly = -0.7;
-    for (const d of this.deco) if (/lamp|brazier|torch|lantern/.test(d.k) && Math.abs(d.x - x) < 110) { const dx = d.x - x, dy = d.y - 20 - y, m = Math.hypot(dx, dy) || 1; lx = dx / m; ly = dy / m; break; }
-    SPR.drawTint(ctx, key, i, x + lx * 0.9, y + ly * 0.9, scale, face, col, (alpha == null ? 1 : alpha) * 0.55);
+    if (FX.quality === 'low' || !FX.active()) return;
+    SPR.drawTint(ctx, key, i, x + 0.55, y - 0.55, scale, face, RIM[this.style] || '#ffe6c0', (alpha == null ? 1 : alpha) * 0.35);
   }
   drawCoin(ctx, x, y, t) {
     const w = Math.max(0.18, Math.abs(Math.cos(t * 0.06)));

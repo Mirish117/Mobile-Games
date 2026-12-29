@@ -31,7 +31,7 @@ const AUDIO = (() => {
   function init() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    ctx = new AC(); build(ctx);
+    try { ctx = new AC({ latencyHint: 'balanced' }); } catch (e) { ctx = new AC(); } build(ctx); // a little more buffer: no crackle when the phone is busy
     if (songName) { const n = songName; songName = ''; play(n); }
   }
 
@@ -109,18 +109,25 @@ const AUDIO = (() => {
     if (!shapeCache[k] || shapeCache[k].ac !== ac) { const n = 1025, cv = new Float32Array(n); for (let i = 0; i < n; i++) { const x = i * 2 / (n - 1) - 1; cv[i] = (1 + k) * x / (1 + k * Math.abs(x)) ; } shapeCache[k] = { ac, cv }; }
     const w = ac.createWaveShaper(); w.curve = shapeCache[k].cv; w.oversample = cheap ? 'none' : '2x'; w.connect(filt('highpass', 40, 0.7, dest)); return w;
   }
+  /* one amp (drive → cabinet) per guitar per music bus, shared by every note: far less work than one per note */
+  function amp(out, kind) {
+    const A = out.__amps || (out.__amps = {}); if (A[kind]) return A[kind];
+    const level = ac.createGain(); level.gain.value = kind === 'lead' ? 0.07 : 0.12; level.connect(out);
+    const cab = filt('lowpass', kind === 'lead' ? 3400 : 1800, 0.9, level);
+    const pk = ac.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = kind === 'lead' ? 1400 : 900; pk.gain.value = 5; pk.connect(cab);
+    const ws = shaper(kind === 'lead' ? 30 : 45, pk, true), hp = filt('highpass', kind === 'lead' ? 160 : 90, 0.7, ws);
+    const inp = ac.createGain(); inp.gain.value = 0.9; inp.connect(hp);
+    return (A[kind] = inp);
+  }
   Object.assign(INST, {
-    lead(f, t, dur, v, out) { // distorted lead guitar with vibrato on held notes
-      const end = t + dur, g = env(t, 0.008, v, 0.4, 0.7, 0.09, end, out);
-      const cab = filt('lowpass', 3400, 0.9, g), pk = ac.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 1400; pk.gain.value = 5; pk.connect(cab);
-      const ws = shaper(30, pk), pre = ac.createGain(); pre.gain.value = 0.9; pre.connect(ws); const hp = filt('highpass', 160, 0.7, pre);
-      const o1 = osc('sawtooth', f, t, end + 0.3, hp, -9), o2 = osc('sawtooth', f, t, end + 0.3, hp, 9);
+    lead(f, t, dur, v, out) { // distorted lead guitar with vibrato on held notes (notes feed one shared amp)
+      const end = t + dur, g = env(t, 0.008, Math.min(1.3, v / 0.07), 0.4, 0.7, 0.09, end, amp(out, 'lead'));
+      const o1 = osc('sawtooth', f, t, end + 0.3, g, -9), o2 = osc('sawtooth', f, t, end + 0.3, g, 9);
       if (dur > 0.28) { const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = 6; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(f * 0.012, t + Math.min(0.45, dur)); lfo.connect(lg); lg.connect(o1.frequency); lg.connect(o2.frequency); lfo.start(t); lfo.stop(end + 0.3); }
     },
-    gtr(f, t, dur, v, out, open) { // power chord: palm-muted chug, or ringing when open
-      const d = open ? dur : 0.11, g = open ? env(t, 0.005, v, 0.5, 0.6, 0.12, t + dur, out) : perc(t, v, d + 0.06, out);
-      const cab = filt('lowpass', open ? 2600 : 1300, 0.8, g), ws = shaper(45, cab, true), hp = filt('highpass', 90, 0.7, ws);
-      for (const [m, dt] of [[1, -6], [1.4983, 5], [2, 3]]) osc('sawtooth', f * m, t, t + d + 0.2, hp, dt);
+    gtr(f, t, dur, v, out, open) { // power chord: palm-muted chug, or ringing when open (one shared amp)
+      const d = open ? dur : 0.11, pk = Math.min(1.3, v / 0.12), dest = amp(out, 'gtr'), g = open ? env(t, 0.005, pk, 0.5, 0.6, 0.12, t + dur, dest) : perc(t, pk, d + 0.06, dest);
+      for (const [m, dt] of [[1, -6], [1.4983, 5], [2, 3]]) osc('sawtooth', f * m, t, t + d + 0.2, g, dt);
     },
     harpsi(f, t, dur, v, out) { // bright plucked harpsichord
       const dec = Math.min(1.1, 0.35 + dur), g = perc(t, v, dec, out), lp = filt('lowpass', 1, 0.6, g), hp = filt('highpass', 260, 0.7, lp);
@@ -268,7 +275,7 @@ const AUDIO = (() => {
   }
   function tick() {
     if (!song || !ctx) return;
-    while (nextTime < ctx.currentTime + 0.15) {
+    while (nextTime < ctx.currentTime + 0.3) { // schedule 0.3 s ahead so a slow frame never starves the music
       if (song.s.once && step >= song.steps) { const n = songName; clearInterval(timer); timer = null; song = null; songName = n + ':done'; return; }
       scheduleStep(song, step, nextTime, musBus);
       nextTime += song.sp; step++;
