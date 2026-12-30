@@ -79,7 +79,10 @@ class Game {
     if (this.state === 'play') {
       this.time++;
       const sec = this.sec;
-      if (sec.wind) { const c = this.frame % 300, g = c < 150 ? Math.min(1, c / 30, (150 - c) / 30) : 0; this.wind = this.water ? sec.wind * 0.45 : sec.wind * 0.6 * g; } else this.wind = 0;
+      // wind and darkness belong to the screen Doran is in, not the whole section
+      const pl = this.player, scr = this.lv.screenAt(pl.x + pl.w / 2, pl.y + pl.h / 2), sw = scr && scr.wind;
+      this.dark = !!(scr && scr.dark);
+      if (sw) { const c = this.frame % 300, g = c < 150 ? Math.min(1, c / 30, (150 - c) / 30) : 0; this.wind = this.water ? sw * 0.45 : sw * 0.6 * g; } else this.wind = 0;
       if (this.riseY != null) this.riseY = Math.max(sec.y0 + 36, this.riseY - sec.rise);
     }
     const p = this.player;
@@ -108,7 +111,7 @@ class Game {
     if (!p.dead) this.collide();
     this.ents = this.ents.filter(e => e.alive !== false);
     this.stepCam();
-    if (!p.dead && this.state === 'play') this.checkEdges();
+    if (!p.dead && this.state === 'play') { this.checkEdges(); if (this.state === 'play') this.checkHiddenFloor(); }
   }
   awake(e) { const m = 40; return e.x + e.w > this.cam.x - m && e.x < this.cam.x + this.viewW + m || e.st !== 'idle' && e.st !== 'hang'; }
 
@@ -257,6 +260,12 @@ class Game {
     const ns = this.lv.secAt(cx, cy);
     if (ns && ns !== sec) return this.startTrans(ns);
     if (cy >= sec.y1) this.killPlayer('pit');
+  }
+  /* the bottom edge of the view is never a floor: ground there belongs to a screen below that you can't see,
+     so landing on it counts as falling into the pit */
+  checkHiddenFloor() {
+    const p = this.player;
+    if (!p.dead && p.onGround && !p.climb && p.y + p.h >= this.sec.y1 - 1) this.killPlayer('pit');
   }
   startTrans(ns) {
     const p = this.player, from = { x: this.cam.x, y: this.cam.y };

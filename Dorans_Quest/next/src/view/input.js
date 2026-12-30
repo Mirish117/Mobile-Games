@@ -7,7 +7,7 @@ const INPUT = (() => {
   const KEYMAP = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd',
     KeyZ: 'jump', Space: 'jump', KeyK: 'jump', KeyX: 'atk', KeyJ: 'atk', KeyC: 'dash', KeyL: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash' };
   let kb = { l: 0, r: 0, u: 0, d: 0, jump: 0, atk: 0, dash: 0 }, tc = { l: 0, r: 0, u: 0, d: 0, jump: 0, atk: 0, dash: 0 };
-  let onPause = null;
+  let onPause = null, clearFingers = null;
   function press(name) { if (name === 'jump') latch.jumpP = 1; if (name === 'atk') latch.atkP = 1; if (name === 'dash') latch.dashP = 1; }
   window.addEventListener('keydown', e => {
     if (e.code === 'Escape' || e.code === 'KeyP') { onPause && onPause(); return; }
@@ -38,13 +38,29 @@ const INPUT = (() => {
     zone.addEventListener('pointermove', e => { if (e.pointerId !== sid) return; setStick(e.clientX - ox, e.clientY - oy); e.preventDefault(); });
     const end = e => { if (e.pointerId !== sid) return; sid = null; setStick(0, 0); base.style.left = ''; base.style.bottom = ''; };
     zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
-    const btn = (id, name) => {
-      const el = document.getElementById(id), ids = new Set();
-      el.addEventListener('pointerdown', e => { ids.add(e.pointerId); el.setPointerCapture(e.pointerId); if (!tc[name]) press(name); tc[name] = 1; el.classList.add('on'); e.preventDefault(); if (navigator.vibrate) try { navigator.vibrate(6); } catch (x) { } });
-      const up = e => { ids.delete(e.pointerId); if (!ids.size) { tc[name] = 0; el.classList.remove('on'); } };
-      el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up); el.addEventListener('lostpointercapture', up);
+    /* action buttons: one touch zone. Each finger presses the button it is over, and sliding a thumb onto another
+       button presses that one (jump → sword, dash → jump), the way console-style mobile platformers work. */
+    const pad = document.getElementById('btns'), names = { bJump: 'jump', bAtk: 'atk', bDash: 'dash' };
+    const els = Object.keys(names).map(id => ({ el: document.getElementById(id), name: names[id] }));
+    const fingers = new Map(); // pointerId → button name or null
+    const pick = (x, y) => { // the button under the finger, with a generous margin; nearest wins
+      let best = null, bd = 1e9;
+      for (const o of els) { const r = o.el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, d = Math.hypot(x - cx, y - cy);
+        if (d < r.width / 2 + 16 && d < bd) { bd = d; best = o.name; } }
+      return best;
     };
-    btn('bJump', 'jump'); btn('bAtk', 'atk'); btn('bDash', 'dash');
+    const sync = () => { for (const o of els) { let on = 0; for (const n of fingers.values()) if (n === o.name) on = 1; tc[o.name] = on; o.el.classList.toggle('on', !!on); } };
+    const setFinger = (id, n) => {
+      const old = fingers.get(id); if (old === n) return;
+      fingers.set(id, n);
+      if (n) { let already = false; for (const [k, v] of fingers) if (k !== id && v === n) already = true; if (!already) press(n); if (navigator.vibrate) try { navigator.vibrate(6); } catch (x) { } }
+      sync();
+    };
+    pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); setFinger(e.pointerId, pick(e.clientX, e.clientY)); e.preventDefault(); });
+    pad.addEventListener('pointermove', e => { if (fingers.has(e.pointerId)) { setFinger(e.pointerId, pick(e.clientX, e.clientY)); e.preventDefault(); } });
+    const lift = e => { if (fingers.delete(e.pointerId)) sync(); };
+    pad.addEventListener('pointerup', lift); pad.addEventListener('pointercancel', lift); pad.addEventListener('lostpointercapture', lift);
+    clearFingers = () => { fingers.clear(); sync(); };
   }
   function frame() {
     const I = { l: kb.l || tc.l, r: kb.r || tc.r, u: kb.u || tc.u, d: kb.d || tc.d, jump: kb.jump || tc.jump, atk: kb.atk || tc.atk,
@@ -53,6 +69,6 @@ const INPUT = (() => {
     latch.jumpP = latch.atkP = latch.dashP = 0;
     return I;
   }
-  function clear() { latch.jumpP = latch.atkP = latch.dashP = 0; tc = { l: 0, r: 0, u: 0, d: 0, jump: 0, atk: 0, dash: 0 }; document.querySelectorAll('.tb.on').forEach(b => b.classList.remove('on')); }
+  function clear() { latch.jumpP = latch.atkP = latch.dashP = 0; clearFingers && clearFingers(); tc = { l: 0, r: 0, u: 0, d: 0, jump: 0, atk: 0, dash: 0 }; document.querySelectorAll('.tb.on').forEach(b => b.classList.remove('on')); }
   return { bindTouch, frame, clear, set onPause(f) { onPause = f; } };
 })();

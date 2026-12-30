@@ -63,3 +63,38 @@ def write(path, world_index, stages, header):
     for st in stages:
         r = sum(row.count('r') for s in st['screens'] for row in s.rows())
         print(st['id'], 'screens', len(st['screens']), 'runes', r)
+
+
+# ── terrain helpers (used by the rebuilt worlds 3-10) ──
+def _ground(self, *segs):
+    """ground((x0, x1, y), ...): solid from row y down to the bottom for columns x0..x1; y=None leaves a pit."""
+    for x0, x1, y in segs:
+        if y is None: self.clear(x0, 0 if False else 9, x1, H - 1)
+        else: self.fill(x0, y, x1, H - 1)
+    return self
+def _roof(self, *segs):
+    """roof((x0, x1, y), ...): solid from the top down to row y."""
+    for x0, x1, y in segs: self.fill(x0, 0, x1, y)
+    return self
+def _pool(self, x0, x1, y=12, ch='~'):
+    """a sunken pool of liquid: open at row y, liquid below."""
+    self.clear(x0, y, x1, H - 1); self.fill(x0, y + 1, x1, H - 1, ch); return self
+def _mp(self, x0, x1, y):
+    """sideways moving platform travelling between columns x0 and x1 on row y."""
+    return self.put(x0, y, '|').put(x0 + 1, y, 'm').put(x1, y, '|')
+def _vp(self, x, y0, y1):
+    """up-down moving platform in column x between rows y0 and y1."""
+    return self.put(x, y1 - 1, 'n').put(x + 1, y0, '|').put(x + 1, y1, '|')
+def _col(self, x, y0, y1, w=1): return self.fill(x, y0, x + w - 1, y1)
+S.ground = _ground; S.roof = _roof; S.pool = _pool; S.mp = _mp; S.vp = _vp; S.col = _col
+
+
+def A(at, rows, **props):
+    """build a screen from hand-drawn ASCII rows (15 rows, each padded with spaces to 32 columns, so solid runs to the right edge must be written out)."""
+    assert len(rows) == H, (at, len(rows))
+    s = S(at, **props)
+    for y, r in enumerate(rows):
+        assert len(r) <= W, (at, y, len(r), r)
+        r = r + ' ' * (W - len(r))
+        for x, ch in enumerate(r): s.g[y][x] = ch
+    return s

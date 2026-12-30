@@ -124,7 +124,12 @@ const ART2 = {
       const row = [];
       for (let tx = 0; tx < lv.GW; tx++) {
         const c = lv.cell(tx, ty); let idx = -1;
-        if (solid(c)) {
+        if (c === C.ICE) { // ice and belts first: they are solid too, but have their own art
+          const top = !solid(lv.cell(tx, ty - 1));
+          idx = add(`I${+top}`, g => this.ice(g, kt, top));
+        } else if (c === C.CONVL || c === C.CONVR) {
+          idx = add(`c${c}`, g => this.belt(g, c === C.CONVR));
+        } else if (solid(c)) {
           const top = !solid(lv.cell(tx, ty - 1)) && ty > 0, L = !solid(lv.cell(tx - 1, ty)), R = !solid(lv.cell(tx + 1, ty)), B = ty < lv.GH - 1 && !solid(lv.cell(tx, ty + 1));
           let d = 0; if (!top) while (d < 3 && solid(lv.cell(tx, ty - d - 1)) && ty - d - 1 >= 0) d++;
           const v = c === C.VOID, fl = (tx * 7 + ty * 3) % 2, tv = (tx * 5 + ty) % 3;
@@ -138,11 +143,6 @@ const ART2 = {
         } else if (c === C.LIQUID) {
           const top = lv.cell(tx, ty - 1) !== C.LIQUID;
           idx = add(`~${+top}`, g => this.liquid(g, top, kit));
-        } else if (c === C.ICE) {
-          const top = !solid(lv.cell(tx, ty - 1)) && lv.cell(tx, ty - 1) !== C.ICE;
-          idx = add(`I${+top}`, g => this.ice(g, kt, top));
-        } else if (c === C.CONVL || c === C.CONVR) {
-          idx = add(`c${c}`, g => this.belt(g, c === C.CONVR));
         } else if (c === C.SPIKE) {
           const ceil = solid(lv.cell(tx, ty - 1)) && !solid(lv.cell(tx, ty + 1));
           idx = add(`^${+ceil}`, g => this.spikes(g, spr, ceil, kit));
