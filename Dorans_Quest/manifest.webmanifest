@@ -1,8 +1,8 @@
 {
   "name": "Doran's Quest",
   "short_name": "Doran's Quest",
-  "description": "A retro side-scrolling platformer. Help Doran bring back the Sunlantern!",
-  "start_url": "./index.html",
+  "description": "A dark-fantasy action platformer. Ten worlds, thirty stages. Help Doran bring back the Sunlantern!",
+  "start_url": "./next/",
   "scope": "./",
   "display": "fullscreen",
   "display_override": ["fullscreen", "standalone"],

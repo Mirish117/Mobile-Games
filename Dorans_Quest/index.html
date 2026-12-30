@@ -4,59 +4,18 @@
 <meta charset="utf-8">
 <title>Doran's Quest</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="description" content="Doran's Quest: a retro side-scrolling platformer for your phone.">
+<meta name="description" content="Doran's Quest: a dark-fantasy action platformer for your phone.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Doran's Quest">
-<meta name="theme-color" content="#1b1426">
+<meta name="theme-color" content="#0b0a16">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png?v=5">
 <link rel="icon" href="icons/icon-192.png?v=5">
-<link rel="stylesheet" href="css/style.css?v=21">
+<meta http-equiv="refresh" content="0; url=next/">
+<script>location.replace('next/' + location.search + location.hash);</script>
+<style>html,body{margin:0;height:100%;background:#0b0a16;color:#d8c9a3;font:16px Georgia,serif;display:flex;align-items:center;justify-content:center}a{color:#e8c46a}</style>
 </head>
-<body>
-<div id="app">
-  <canvas id="cv"></canvas>
-
-  <div id="hud" class="hidden">
-    <div id="hudL"></div>
-    <div id="hBoss" class="hidden"></div>
-  </div>
-  <button id="pauseBtn" class="hidden" aria-label="Pause">❚❚</button>
-
-  <div id="touch" class="hidden">
-    <div id="stickZone"><span>◀ slide to move ▶</span></div>
-    <div id="stick"><div id="knob"></div></div>
-    <div class="tb dir" id="tbL">◀</div><div class="tb dir" id="tbR">▶</div><div class="tb dir sm" id="tbUp">▲</div><div class="tb dir sm" id="tbDn">▼</div>
-    <div class="tb" id="tbD"><b>»</b><small>Dash</small></div>
-    <div class="tb" id="tbB"><b>⚔</b><small>Sword</small></div>
-    <div class="tb" id="tbA"><b>⤒</b><small>Jump</small></div>
-  </div>
-
-  <div id="mapTop" class="hidden"></div>
-  <div id="mapBot" class="hidden"></div>
-  <div id="title" class="hidden"></div>
-  <div id="banner" class="hidden"></div>
-  <div id="toast" class="hidden"></div>
-  <div id="panel" class="hidden"><div class="card" id="panelCard"></div></div>
-  <div id="loading"><b>DORAN</b><span>Loading…</span></div>
-  <div id="rotate" class="hidden">↻ Turn your phone sideways for the best view</div>
-</div>
-<script src="js/levels.js?v=21"></script>
-<script src="js/stages.js?v=21"></script>
-<script src="js/atlas.js?v=21"></script>
-<script src="js/atlas2.js?v=21"></script>
-<script src="js/art.js?v=21"></script>
-  <script src="js/bossrig.js?v=21"></script>
-  <script src="js/bossanim.js?v=21"></script>
-  <script src="js/bosses2.js?v=21"></script>
-<script src="js/sheetart.js?v=21"></script>
-<script src="js/audio.js?v=21"></script>
-<script src="js/core.js?v=21"></script>
-<script src="js/fx.js?v=21"></script>
-<script src="js/game.js?v=21"></script>
-<script src="js/map.js?v=21"></script>
-<script src="js/main.js?v=21"></script>
-</body>
+<body><p>Loading Doran's Quest… <a href="next/">Tap here</a> if it doesn't start.</p></body>
 </html>
