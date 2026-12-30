@@ -1,45 +1,146 @@
-"""World 7: Drowned Cathedral. The whole world is underwater: Doran sinks slowly and swims up with repeated jump
-strokes. Hazards: spike-lined passages, currents (screen prop wind = current), saws (z/Z), crushers, spear traps."""
+"""World 7: Drowned Cathedral (rebuilt). Underwater: Doran swims, so these stages are about threading spiked passages,
+saw-guarded channels, currents that push you about, and crushers in flooded halls."""
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
-from painter import S, stage, write
+from painter import A, stage, write
 
-# ── 7-1 Sunken Nave ──
-a0 = (S((0, 0)).wallL(0).ceil(1).floor(12).put(3, 11, 'P').put(14, 11, 'g').fill(10, 2, 20, 2, 'v').block(22, 7, 6).put(24, 6, 'a')
-      .coins(11, 6, 4, 3).put(28, 11, 'w'))
-a1 = (S((1, 0), wind=-1).ceil(1).floor(12).spikes(6, 25, 12).floor(13, 6, 25).fill(6, 2, 25, 2, 'v').block(10, 7, 3).block(19, 7, 3)
-      .put(11, 6, 'r').put(15, 5, 'b').put(28, 11, 'q'))
-a2 = (S((2, 0)).ceil(1).floor(12).pit(25, 28).wallR(31).put(6, 11, 'g').put(14, 6, 'Z').put(14, 3, '|').put(14, 10, '|').put(20, 11, 'h').put(30, 9, 't'))
-b1 = (S((2, 1)).fill(0, 0, 24, 0).fill(29, 0, 31, 0).wallL(0).wallR(31).fill(1, 13, 30, 13, '^').floor(14).block(18, 5, 6).put(12, 9, 'z').put(5, 9, '|').put(16, 9, '|')
-      .block(3, 9, 2).pit(3, 5, 12).clear(2, 13, 6, 14).put(27, 7, 'r').block(25, 9, 5).put(8, 3, 'b'))
-c0 = (S((2, 2)).ceil(2).clear(2, 0, 6, 2).wallL(0).floor(12).put(4, 11, 'C').put(14, 11, 'g').fill(9, 3, 20, 3, 'v').put(22, 11, 'w').coins(10, 8, 4, 3))
-c1 = (S((3, 2), wind=1).ceil(2).floor(12).spikes(4, 27, 12).floor(13, 4, 27).fill(4, 3, 27, 3, 'v').put(9, 7, 'Z').put(9, 4, '|').put(9, 11, '|')
-      .put(19, 7, 'Z').put(19, 4, '|').put(19, 11, '|').put(14, 6, 'r'))
-c2 = (S((4, 2)).ceil(2).floor(12).wallR(31).put(6, 11, 'q').crusher(12, 3).crusher(18, 3).put(26, 11, 'G').put(22, 11, 'h'))
-s71 = stage('7-1', 'Sunken Nave', 'underwater', 'tide', 'Currents and spiked halls', [a0, a1, a2, b1, c0, c1, c2])
+F = '#' * 32
+def sp(n): return ' ' * n
+def w(n): return '#' * n
 
-# ── 7-2 Flooded Crypts: swim up the spiked shafts ──
-d0 = S((0, 3)).wallL(0).ceil(1).floor(12).put(3, 11, 'P').put(12, 11, 'g').fill(16, 2, 26, 2, 'v').put(22, 11, 'w').coins(17, 7, 4, 2)
-d1 = (S((1, 3)).ceil(1).clear(14, 0, 18, 1).floor(12).wallR(31).put(6, 11, 'q').put(24, 11, 'a').put(10, 11, 'C').put(26, 6, 'r').block(24, 8, 4))
-v1 = (S((1, 2)).wallL(0).wallR(31).floor(14).clear(14, 13, 18, 14).fill(1, 1, 12, 13).fill(20, 1, 30, 13).clear(13, 0, 19, 14)
-      .fill(13, 6, 13, 9, '^').fill(19, 2, 19, 5, '^').fill(19, 10, 19, 12, '^').put(16, 7, 'b').fill(0, 0, 31, 0).clear(13, 0, 19, 0).put(16, 3, 'r'))
-v2 = (S((1, 1), wind=1).wallL(0).wallR(31).fill(0, 14, 31, 14).clear(13, 14, 19, 14).fill(1, 9, 12, 13).fill(20, 9, 30, 13)
-      .fill(0, 0, 31, 0).clear(24, 0, 28, 0).fill(1, 1, 22, 3).put(8, 6, 'Z').put(8, 4, '|').put(8, 8, '|').put(16, 6, 'z').put(13, 6, '|').put(21, 6, '|').put(26, 7, 'h')
-      .fill(13, 13, 19, 13, ' ').put(28, 4, 'b'))
-e0 = (S((1, 0)).wallL(0).ceil(1).floor(12).clear(24, 12, 28, 14).put(4, 11, 'C').put(12, 11, 'g').fill(8, 2, 20, 2, 'v').put(18, 11, 'w'))
-e1 = (S((2, 0)).ceil(1).floor(12).door(31).fill(31, 0, 31, 8).put(6, 11, 'q').put(14, 7, 'Z').put(14, 3, '|').put(14, 11, '|').put(22, 11, 'a').put(27, 10, 'h').put(14, 5, 'r'))
-mb7 = S((3, 0), newSec=True, boss='drowned').ceil(1).floor(12).fill(0, 0, 0, 8).wallR(31).door(31).beam(5, 8, 4).beam(23, 8, 4).put(16, 11, 'k')
-x7 = S((4, 0), newSec=True).ceil(1).floor(12).fill(0, 0, 0, 8).wallR(31).coins(8, 7, 5, 3).put(25, 11, 'G').block(14, 4, 4).put(15, 3, '$')
-s72 = stage('7-2', 'Flooded Crypts', 'underwater', 'tide', 'Mini-boss: Drowned Knight', [d0, d1, v1, v2, e0, e1, mb7, x7])
+# ── 7-1 Sunken Nave: down through the cistern and its current tunnel ──
+s71 = stage('7-1', 'Sunken Nave', 'underwater', 'tide', 'Swim the flooded nave', [
+    A((0, 0), ['#' + sp(19) + '##', '#' + sp(19) + '##', '#' + sp(13) + '$ $' + sp(3) + '##', '#' + sp(19) + '##',
+               '#' + sp(9) + '^^' + sp(8) + '##',
+               '#' + sp(9) + '##' + sp(8) + '##', '#' + sp(9) + '##' + sp(8) + '##',
+               '#' + sp(9) + '##' + sp(8) + 'vv',
+               '#' + sp(9) + '##', '#' + sp(9) + '##', '#' + sp(9) + '##',
+               '#  P' + sp(6) + '##' + sp(3) + 'g' + sp(10) + 'g',
+               F, F, F]),
+    A((1, 0), ['', '', sp(12) + '|' + sp(6) + '|', '', '', sp(16) + 'r',
+               sp(12) + 'Z' + sp(6) + 'Z', '', '', '',
+               sp(12) + '|' + sp(6) + '|', sp(27) + 'b',
+               w(8) + '^' * 16 + w(8), F, F]),
+    A((2, 0), [sp(31) + '#'] * 8 + [sp(25) + 'a' + sp(5) + '#',
+               sp(24) + w(4) + sp(3) + '#', sp(24) + w(4) + sp(3) + '#',
+               sp(5) + 'h' + sp(18) + w(4) + sp(3) + '#',
+               w(14) + sp(4) + w(14), w(14) + sp(4) + w(14), w(14) + sp(4) + w(14)]),
+    A((2, 1), [w(14) + sp(4) + w(14), '#' + sp(19) + 'v' * 12, '#', '#', '#', '#', '#', '#', '#', '#',
+               '#' + sp(7) + '^^' + sp(10) + '^^',
+               '#' + sp(7) + '##' + sp(4) + 'g' + sp(5) + '##' + sp(4) + 'C',
+               F, F, F], wind=1),
+    A((3, 1), [F, F, F, F,
+               sp(6) + 'v' * 20 + sp(6),
+               sp(16) + '|', '', sp(10) + 'r' + sp(5) + 'Z', '', sp(16) + '|',
+               sp(6) + '^' * 20,
+               sp(6) + w(20),
+               F, F, F], wind=1),
+    A((4, 1), [F] + [sp(31) + '#'] * 10 + [sp(10) + 'q' + sp(20) + '#',
+               w(24) + sp(4) + w(4), w(24) + sp(4) + w(4), w(24) + sp(4) + w(4)], wind=1),
+    A((4, 2), [w(24) + sp(4) + w(4), '#', '#', '#', '#' + sp(11) + '|', '#', '#', '#' + sp(11) + 'Z', '#',
+               '#' + sp(15) + 'r', '#', '#' + sp(11) + '|',
+               w(6) + '^' * 15 + w(11), F, F]),
+    A((5, 2), [sp(20) + w(4)] * 3 + [sp(12) + 's' + sp(7) + w(4)] + [sp(20) + w(4)] * 2 +
+              [sp(8) + '^^^^' + sp(8) + w(4),
+               sp(8) + w(4) + sp(8) + w(4),
+               sp(8) + w(4) + sp(8) + 'vvvv',
+               sp(8) + w(4), sp(8) + w(4),
+               sp(8) + w(4) + sp(4) + 'g' + sp(9) + 'g',
+               F, F, F]),
+    A((6, 2), [sp(31) + '#'] * 4 + [sp(14) + 'b' + sp(16) + '#'] + [sp(31) + '#'] * 2 +
+              [sp(10) + '$ $ $' + sp(16) + '#'] + [sp(31) + '#'] * 3 +
+              [sp(27) + 'G' + sp(3) + '#', F, F, F]),
+])
 
-# ── 7-3 Floodgate ──
-f0 = (S((0, 0)).wallL(0).ceil(1).floor(12).put(3, 11, 'P').put(26, 3, 'r').put(12, 11, 'g').put(20, 6, 'Z').put(20, 3, '|').put(20, 10, '|').put(26, 11, 'w').coins(8, 6, 3, 2))
-f1 = (S((1, 0), wind=-1).ceil(1).floor(12).spikes(3, 28, 12).floor(13, 3, 28).fill(3, 2, 28, 2, 'v').block(8, 8, 3).block(15, 6, 3).block(22, 8, 3)
-      .put(16, 5, 'r').put(12, 4, 'b').put(20, 10, 'b'))
-f2 = (S((2, 0)).ceil(1).floor(12).put(4, 11, 'C').put(12, 11, 'q').crusher(18, 2).crusher(22, 2).put(27, 11, 'a').put(14, 6, 'h'))
-f3 = (S((3, 0), wind=1).ceil(1).floor(12).spikes(4, 26, 12).floor(13, 4, 26).put(8, 7, 'z').put(5, 7, '|').put(15, 7, '|').put(20, 5, 'z').put(17, 5, '|').put(27, 5, '|')
-      .put(12, 3, 'r').door(31).fill(31, 0, 31, 8))
-bs7 = S((4, 0), newSec=True, boss='leviathan').floor(12).fill(0, 0, 0, 8).wallR(31).beam(5, 8, 4).beam(23, 8, 4).put(22, 11, 'K')
-s73 = stage('7-3', 'Floodgate', 'underwater', 'tide', 'Boss: Tide Leviathan', [f0, f1, f2, f3, bs7])
+# ── 7-2 Flooded Crypts: up a spiked shaft, through the ossuary, down the drain to the Drowned Knight ──
+s72 = stage('7-2', 'Flooded Crypts', 'underwater', 'tide', 'Mini-boss: Drowned Knight', [
+    A((0, 1), [F, '#', '#', '#', '#', '#' + sp(10) + '$ $ $', '#', '#', '#', '#', '#',
+               '#  P' + sp(12) + 'g',
+               w(20) + '^' * 5 + w(7), F, F], dark=True),
+    A((1, 1), [w(20) + sp(6) + w(6)] * 4 +
+              ['v' * 20 + sp(6) + 'v' * 5 + '#'] + [sp(31) + '#'] * 3 +
+              [sp(3) + '|' + sp(3) + 'z' + sp(10) + '|' + sp(12) + '#'] + [sp(31) + '#'] * 2 +
+              [sp(12) + 'g' + sp(18) + '#'] + [F, F, F], dark=True),
+    A((1, 0), ['#', '#', '#', '# ' + 'v' * 8,
+               '# ^' + sp(6) + '^' + sp(16) + 'b',
+               '# ^' + sp(6) + '^',
+               '# ^  r   ^',
+               '# ^' + sp(6) + '^',
+               '# ^', '# ^',
+               '# ' + '^' * 8,
+               '#' + sp(14) + 'g',
+               w(20) + sp(6) + w(6), w(20) + sp(6) + w(6), w(20) + sp(6) + w(6)], dark=True),
+    A((2, 0), ['', sp(14) + 'XX' + sp(6) + 'XX', sp(14) + 'XX' + sp(6) + 'XX', '', '', '', '', '', '', '', '',
+               sp(6) + 'q' + sp(11) + 'g' + sp(9) + 'C',
+               F, F, F], dark=True),
+    A((3, 0), [sp(31) + '#'] * 6 + [sp(8) + '|' + sp(3) + 'z' + sp(10) + '|' + sp(7) + '#'] + [sp(31) + '#'] * 4 +
+              [sp(5) + 'h' + sp(25) + '#',
+               w(24) + sp(4) + w(4), w(24) + sp(4) + w(4), w(24) + sp(4) + w(4)], dark=True),
+    A((3, 1), [w(24) + sp(4) + w(4),
+               '#' + sp(30) + '#', '#' + sp(30) + '#',
+               '#' + sp(6) + 'b' + sp(23) + '#',
+               '#' + sp(30) + '#',
+               '#' + sp(13) + w(17) + '#',
+               '#' + sp(29) + '^#',
+               '#' + sp(4) + 'r' + sp(24) + '^#',
+               '#' + sp(29) + '^#',
+               '#' + w(20) + sp(9) + '^#',
+               '#' + sp(29) + '^#', '#' + sp(29) + '^#',
+               w(22) + sp(4) + w(6), w(22) + sp(4) + w(6), w(22) + sp(4) + w(6)], wind=1, dark=True),
+    A((3, 2), [w(22) + sp(4) + w(6)] + [w(22) + sp(10)] * 5 +
+              ['v' * 22 + sp(10),
+               '#', '#',
+               '# r |  z' + sp(11) + '|',
+               '#',
+               '#' + sp(26) + 'g',
+               '^' * 22 + w(10),
+               F, F], dark=True),
+    A((4, 2), [F, sp(12) + 'v' * 13 + sp(6) + '#'] + [sp(31) + '#'] * 7 +
+              [sp(31) + 'D', sp(31) + 'D',
+               sp(8) + 'C' + sp(10) + 'q' + sp(11) + 'D',
+               F, F, F], dark=True),
+    A((5, 2), ['#' + sp(30) + '#'] * 6 + ['#   =====' + sp(14) + '=====   #'] + ['#' + sp(30) + '#'] * 2 + [sp(31) + 'D',
+               sp(31) + 'D',
+               sp(16) + 'k' + sp(14) + 'D',
+               F, F, F], newSec=True, boss='drowned'),
+    A((6, 2), ['#' + sp(30) + '#'] * 9 + [sp(26) + 'G' + sp(4) + '#',
+               sp(22) + w(10),
+               sp(9) + '$ $ $' + sp(8) + w(10),
+               F, F, F], newSec=True),
+])
 
-write(os.path.join(os.path.dirname(__file__), '..', 'src', 'stages_w7.js'), 6, [s71, s72, s73], 'World 7: Drowned Cathedral')
+# ── 7-3 Floodgate: through the sluices against the current to the Leviathan ──
+s73 = stage('7-3', 'Floodgate', 'underwater', 'tide', 'Boss: Leviathan', [
+    A((0, 0), [F, F, '#', '#', '#', '#', '#' + sp(12) + '$ $ $', '#', '#', '#', '#',
+               '#  P' + sp(14) + 'g',
+               w(22) + '^' * 5 + w(5), F, F]),
+    A((1, 0), [F, F] + [sp(6) + w(3) + sp(13) + w(3)] * 2 + [sp(6) + w(3) + sp(6) + 'r' + sp(6) + w(3)] +
+              [sp(6) + w(3) + sp(13) + w(3),
+               sp(6) + 'vvv' + sp(13) + 'vvv',
+               '',
+               sp(14) + '^^^',
+               sp(14) + w(3), sp(14) + w(3),
+               sp(14) + w(3) + sp(10) + 'g',
+               F, F, F], wind=-1),
+    A((2, 0), [F, F, sp(8) + '|' + sp(7) + '|' + sp(7) + '|', '', '',
+               sp(8) + 'Z' + sp(15) + 'Z', '', '', sp(16) + 'Z', '', '',
+               sp(3) + 'C' + sp(4) + '|' + sp(7) + '|' + sp(7) + '|',
+               F, F, F]),
+    A((3, 0), [F, F] + [sp(26) + w(2)] * 6 + [sp(26) + 'vv',
+               sp(7) + 'r', '',
+               sp(10) + 'g' + sp(8) + 'g',
+               w(4) + '^' * 6 + w(10) + '^' * 6 + w(6), F, F], wind=1),
+    A((4, 0), [F, F, sp(24) + 'XX', sp(24) + 'XX', sp(8) + 's' + sp(10) + 's', '', sp(14) + 'b', '', sp(19) + 'r', '', '',
+               sp(4) + 'h' + sp(15) + 'q',
+               F, F, F]),
+    A((5, 0), [F, F, sp(8) + 'v' * 17 + sp(6) + '#'] + [sp(31) + '#'] * 6 +
+              [sp(31) + 'D', sp(31) + 'D',
+               sp(6) + 'w' + sp(14) + 'q' + sp(9) + 'D',
+               F, F, F]),
+    A((6, 0), [F] + ['#' + sp(30) + '#'] * 8 + [sp(31) + '#',
+               sp(4) + w(3) + sp(17) + w(3) + sp(4) + '#',
+               sp(4) + w(3) + sp(10) + 'K' + sp(6) + w(3) + sp(4) + '#',
+               F, F, F], newSec=True, boss='leviathan'),
+])
+
+write(os.path.join(os.path.dirname(__file__), '..', 'src', 'stages_w7.js'), 6, [s71, s72, s73], 'World 7: Drowned Cathedral (rebuilt)')

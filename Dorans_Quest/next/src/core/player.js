@@ -5,7 +5,7 @@
    and a charged sword wave (hold Sword, release). All numbers are px / frame at 60 fps. */
 const PL = {
   W: 12, H: 24, RUN: 1.45, ACC_G: 0.45, ACC_A: 0.32, GRAV: 0.25, JUMP: 5.3, CUT: -1.4, MAXF: 6.5,
-  COYOTE: 6, JBUF: 7, ABUF: 10, DASH: 3.1, DASHT: 17, CLIMB: 1.35, HURT: 22, INV: 100, CHARGE: 45,
+  COYOTE: 6, JBUF: 8, ABUF: 14, DBUF: 8, DASH: 3.1, DASHT: 17, CLIMB: 1.35, HURT: 22, INV: 100, CHARGE: 45,
   HITS: [
     { len: 15, a0: 3, a1: 8, cancel: 9, reach: 23, dmg: 1, lunge: 0.7 },
     { len: 15, a0: 3, a1: 8, cancel: 9, reach: 23, dmg: 1, lunge: 0.7 },
@@ -26,6 +26,7 @@ function updatePlayer(p, I, G) {
   if (p.inv > 0) p.inv--;
   if (p.jbuf > 0) p.jbuf--; if (I.jumpP) p.jbuf = PL.JBUF;
   if (p.abuf > 0) p.abuf--; if (I.atkP) p.abuf = PL.ABUF;
+  if (p.dbuf > 0) p.dbuf--; if (I.dashP) p.dbuf = PL.DBUF;
   if (p.dashCd > 0) p.dashCd--; if (p.dropT > 0) p.dropT--; if (p.landT > 0) p.landT--;
   const dir = (I.r ? 1 : 0) - (I.l ? 1 : 0);
   const wasGround = p.onGround;
@@ -49,7 +50,7 @@ function updatePlayer(p, I, G) {
     const H = PL.HITS[p.combo];
     p.at++;
     if (ST.autoWave && p.combo === 2 && p.at === H.a0) G.spawnWave(p, true);
-    if (p.abuf && p.at >= H.cancel && p.combo < 2 && !p.climb) startHit(p, p.combo + 1);
+    if (p.abuf && p.at >= H.cancel && !p.climb) startHit(p, p.combo < 2 ? p.combo + 1 : 0);
     else if (p.at > H.len) { p.at = 0; p.combo = -1; }
   } else if (p.abuf) startHit(p, 0);
 
@@ -79,8 +80,8 @@ function updatePlayer(p, I, G) {
   }
 
   /* ── dash ── */
-  if (I.dashP && p.dashCd === 0 && p.dash === 0 && (p.onGround || !p.airDash)) {
-    p.dash = PL.DASHT; p.dashCd = PL.DASHT + 8; if (!p.onGround) p.airDash = true;
+  if (p.dbuf && p.dashCd === 0 && p.dash === 0 && (p.onGround || !p.airDash)) {
+    p.dbuf = 0; p.dash = PL.DASHT; p.dashCd = PL.DASHT + 8; if (!p.onGround) p.airDash = true;
     if (dir) p.face = dir; p.at = 0; p.combo = -1;
     G.emit('sfx', 'spin'); G.emit('fx', { k: 'dust', x: cx(), y: p.y + p.h, n: 5 });
   }
@@ -91,9 +92,9 @@ function updatePlayer(p, I, G) {
   if (p.at === 0 && dir) p.face = dir;
   const W = G.water, floor = p.onGround ? G.lv.cell(Math.floor((p.x + p.w / 2) / T), Math.floor((p.y + p.h + 1) / T)) : 0;
   let target = dir * PL.RUN * (W ? 0.8 : 1) * (ST.speedMul || 1);
-  if (H && p.onGround) target *= 0.25;
-  if (p.djump && !p.onGround) target = dir * PL.DASH * 0.82;
-  if (p.dash > 0) { p.vx = p.face * PL.DASH; if (!p.onGround) p.vy = Math.min(p.vy, 0.4); }
+  if (H && p.onGround && p.dash === 0) target *= 0.25;
+  if (p.djump && !p.onGround) target = dir === -p.face ? dir * PL.RUN : p.face * PL.DASH * 0.82;
+  if (p.dash > 0) { p.vx = p.face * PL.DASH; if (!p.onGround) p.vy = 0; }
   else {
     const acc = floor === C.ICE ? 0.045 : p.onGround ? PL.ACC_G : PL.ACC_A * (W ? 0.6 : 1);
     p.vx += Math.max(-acc, Math.min(acc, target - p.vx));
@@ -130,7 +131,7 @@ function updatePlayer(p, I, G) {
 }
 
 function startHit(p, n) {
-  p.combo = n; p.at = 1; p.abuf = 0; p.hitSet = new Set(); p.dash = 0;
+  p.combo = n; p.at = 1; p.abuf = 0; p.hitSet = new Set();
   if (n === 2) p.vy = Math.min(p.vy, p.onGround ? 0 : 0.5);
 }
 function grab(p, tx) { p.climb = true; p.x = tx * T + T / 2 - p.w / 2; p.at = 0; p.combo = -1; p.dash = 0; p.djump = false; p.vx = p.vy = 0; }

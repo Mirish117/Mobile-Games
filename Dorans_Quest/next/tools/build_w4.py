@@ -1,48 +1,144 @@
-"""World 4: Glacier Crown. New: slippery ice (I), icicles (j) that shake and drop, blizzard wind (screen prop wind)."""
+"""World 4: Frostbound Peaks (rebuilt). Slippery ice (I), falling icicles (j), a wind shaft, falling crystal platforms,
+an ice-floored golem arena, and an ascent up the glacier to the Frost Colossus."""
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
-from painter import S, stage, write
+from painter import A, stage, write
 
-# ── 4-1 Frozen Descent: four shelves stepping down the glacier ──
-a0 = (S((0, 0)).wallL(0).floor(12).put(3, 11, 'P').fill(10, 12, 18, 12, 'I').put(15, 11, 'w').block(22, 10, 4, 2).fill(22, 10, 25, 10, 'I')
-      .beam(8, 9, 5).coins(8, 8, 3).block(26, 3, 5).put(27, 4, 'j').put(29, 4, 'j'))
-a1 = (S((1, 0)).floor(12).fill(0, 12, 31, 12, 'I').pit(8, 11).spikes(8, 11, 14).pit(17, 20).spikes(17, 20, 14).pit(26, 28)
-      .block(5, 3, 8).put(7, 4, 'j').put(10, 4, 'j').block(14, 3, 8).put(16, 4, 'j').put(19, 4, 'j').put(13, 11, 'g').put(23, 11, 'a').put(13, 7, 'r'))
-b0 = (S((1, 1)).fill(0, 0, 25, 0).fill(29, 0, 31, 0).wallL(0).ceil(2).clear(26, 0, 28, 2).floor(12).fill(10, 12, 24, 12, 'I')
-      .put(12, 3, 'j').put(16, 3, 'j').put(20, 3, 'j').put(8, 11, 'w').put(18, 11, 'g').put(5, 11, 'h'))
-b1 = (S((2, 1)).ceil(2).floor(12).fill(0, 12, 15, 12, 'I').pit(20, 22).put(6, 3, 'j').put(10, 3, 'j').put(14, 3, 'j')
-      .block(24, 9, 4).put(25, 8, 'a').wallR(31).put(26, 4, 'r').put(25, 3, 'j'))
-c0 = (S((2, 2)).fill(0, 0, 19, 2).fill(23, 0, 31, 2).wallL(0).floor(12).put(21, 11, 'C').fill(2, 12, 16, 12, 'I').put(8, 11, 'q')
-      .put(6, 3, 'j').put(12, 3, 'j').block(3, 9, 4).put(4, 8, 'r'))
-c1 = (S((3, 2)).ceil(2).floor(12, 0, 3).spikes(4, 25).floor(13, 4, 25).floor(12, 26, 31).put(5, 10, '1').put(9, 9, '2').put(13, 9, '3')
-      .put(17, 9, '1').put(21, 10, '2').wallR(31).pit(28, 30).put(15, 4, 'b'))
-d0 = (S((3, 3)).fill(0, 0, 27, 0).fill(31, 0, 31, 0).wallL(0).floor(12).fill(0, 12, 31, 12, 'I').put(29, 11, 'h').put(16, 11, 'o')
-      .block(8, 3, 6).put(9, 4, 'j').put(12, 4, 'j').put(22, 11, 'w'))
-d1 = (S((4, 3)).floor(12).wallR(31).fill(4, 12, 14, 12, 'I').put(8, 11, 'g').block(16, 9, 4).put(17, 8, 'a').put(26, 11, 'G'))
-s41 = stage('4-1', 'Frozen Descent', 'frost', 'glacier', 'Ice floors and icicles', [a0, a1, b0, b1, c0, c1, d0, d1])
+F = '#' * 32
+def sp(n): return ' ' * n
+def w(n): return '#' * n
+def ice(n): return 'I' * n
 
-# ── 4-2 Crystal Shaft: up the crevasse into the Frost Golem's cave ──
-e0 = (S((0, 3)).wallL(0).floor(12).put(3, 11, 'P').fill(8, 12, 20, 12, 'I').put(14, 11, 'w').beam(20, 9, 5).coins(20, 8, 3))
-e1 = (S((1, 3)).floor(12).block(14, 0, 6, 9).ladder(16, 0, 11).wallR(31).put(25, 11, 'g').put(7, 11, 'q').block(22, 2, 6).put(24, 3, 'j').put(26, 3, 'j'))
-f1 = (S((1, 2)).wallL(0).wallR(31).fill(0, 0, 31, 0).fill(0, 14, 31, 14).ladder(16, 11, 14).block(12, 11, 9).put(16, 11, 'H')
-      .block(22, 8, 6).fill(22, 8, 27, 8, 'I').block(13, 5, 7).ladder(16, 0, 4).put(25, 1, 'j').put(18, 1, 'j').put(4, 10, 'h').put(7, 7, 'b').put(23, 6, 'r'))
-f2 = (S((1, 1), wind=-1).wallL(0).wallR(31).fill(0, 0, 31, 0).fill(0, 14, 31, 14).ladder(16, 11, 14).block(13, 11, 8).put(16, 11, 'H')
-      .block(6, 8, 6).block(13, 5, 5).block(19, 3, 6).ladder(22, 0, 2).put(14, 2, 'j').put(26, 9, 'b').put(8, 6, 'r').spikes(1, 12, 13).spikes(21, 30, 13))
-g0 = (S((1, 0)).wallL(0).floor(12).ladder(22, 12, 14).fill(0, 12, 21, 12, 'I').put(25, 11, 'C').put(10, 11, 'g').block(4, 3, 7).put(6, 4, 'j').put(9, 4, 'j'))
-g1 = (S((2, 0)).floor(12).door(31).fill(31, 0, 31, 8).put(6, 11, 'q').pit(12, 15).spikes(12, 15, 14).put(20, 11, 'w').block(17, 3, 8).put(19, 4, 'j').put(22, 4, 'j').put(26, 10, 'h'))
-mb4 = S((3, 0), newSec=True, boss='frostgolem').floor(12).fill(0, 12, 31, 12, 'I').fill(0, 0, 0, 8).wallR(31).door(31).beam(5, 9, 4).beam(23, 9, 4).put(16, 11, 'k')
-x4 = S((4, 0), newSec=True).floor(12).fill(0, 0, 0, 8).wallR(31).beam(4, 9, 3).beam(10, 6, 3).put(11, 5, 'r').coins(14, 11, 3).put(25, 11, 'G')
-s42 = stage('4-2', 'Crystal Shaft', 'frost', 'glacier', 'Mini-boss: Frost Golem', [e0, e1, f1, f2, g0, g1, mb4, x4])
+# ── 4-1 Frozen Descent: across the snowfield, down into the ice caves ──
+s41 = stage('4-1', 'Frozen Descent', 'frost', 'frost', 'Slippery ground and falling icicles', [
+    A((0, 0), ['#' + sp(13) + w(9)] * 6 + ['#' + sp(15) + 'j  j', '#', '#' + sp(26) + '$ $', '#' + sp(25) + '======', '#',
+               '#  P' + sp(20) + 'g',
+               w(10) + ice(16) + w(6), F, F]),
+    A((1, 0), ['', '', '', sp(18) + 'b', '', '', '', sp(17) + 'r', '', '',
+               sp(8) + ice(8),
+               sp(8) + w(8) + sp(10) + 'w',
+               w(16) + sp(4) + ice(12), w(16) + sp(4) + w(12), w(16) + sp(4) + w(12)]),
+    A((2, 0), [sp(12) + w(8), sp(12) + w(8), sp(15) + 'j', '', '', '', '', '', '', '',
+               sp(7) + '|m' + sp(14) + '|',
+               sp(27) + 'g',
+               w(7) + '^' * 17 + ice(8), F, F]),
+    A((3, 0), [sp(31) + '#'] * 8 + [sp(13) + 'a' + sp(17) + '#',
+               sp(12) + w(4) + sp(15) + '#',
+               sp(12) + w(4) + sp(15) + '#',
+               sp(5) + 'h' + sp(6) + w(4) + sp(15) + '#',
+               w(22) + sp(4) + w(6), w(22) + sp(4) + w(6), w(22) + sp(4) + w(6)]),
+    A((3, 1), [w(22) + sp(4) + w(6), w(22) + sp(4) + w(6),
+               '#' + sp(9) + 'j' + sp(5) + 'j', '#', '#', '#', '#', '#',
+               '#   r',
+               '# ' + w(5),
+               '#',
+               '#' + sp(12) + 'g' + sp(13) + 'C',
+               w(16) + ice(16), F, F]),
+    A((4, 1), ['', '', '', '', sp(16) + 'b', '', '', '', '', '',
+               sp(15) + 'III',
+               sp(9) + 'III' + sp(3) + '###' + sp(3) + 'III',
+               ice(6) + sp(3) + '###' + sp(3) + '###' + sp(3) + '###' + sp(3) + ice(5),
+               w(6) + sp(21) + w(5), w(6) + sp(21) + w(5)]),
+    A((5, 1), [sp(11) + w(8)] * 5 + [sp(13) + 'j  j', '', '', '',
+               sp(11) + ice(8),
+               sp(11) + w(8) + sp(6) + 'w',
+               sp(5) + 'w' + sp(5) + w(8) + ice(13),
+               F, F, F]),
+    A((6, 1), [sp(31) + '#'] * 8 + [sp(9) + 'r' + sp(21) + '#', sp(31) + '#',
+               sp(15) + 'q' + sp(11) + 'G' + sp(3) + '#',
+               ice(8) + sp(3) + ice(21),
+               w(8) + sp(3) + w(21), w(8) + sp(3) + w(21), w(8) + sp(3) + w(21)]),
+])
 
-# ── 4-3 Glacier Crown: the blizzard plateau, then down into the ice palace ──
-h0 = (S((0, 0), wind=1).wallL(0).floor(12).put(3, 11, 'P').fill(6, 12, 30, 12, 'I').pit(14, 16).put(20, 11, 'w').beam(9, 9, 4).coins(9, 8, 2).put(26, 11, 'g'))
-h1 = (S((1, 0), wind=1).floor(12).pit(4, 24).spikes(4, 24, 14).put(5, 10, '|').put(6, 10, 'm').put(23, 10, '|').put(14, 4, 'b').put(14, 7, 'r'))
-h2 = (S((2, 0), wind=1).floor(12).wallR(31).fill(0, 12, 31, 12, 'I').put(10, 11, 'q').pit(24, 26).put(18, 11, 'h').block(14, 3, 6).put(15, 4, 'j').put(18, 4, 'j'))
-i1 = (S((2, 1)).fill(0, 0, 23, 0).fill(27, 0, 31, 0).wallL(0).wallR(31).block(20, 4, 11).put(14, 7, 'b').block(8, 8, 10).fill(8, 8, 17, 8, 'I')
-      .put(12, 7, 'g').floor(12).pit(2, 4).put(29, 10, 't').put(18, 1, 'j').put(10, 4, 'r'))
-j0 = (S((2, 2)).ceil(2).clear(2, 0, 4, 2).wallL(0).floor(12).put(8, 11, 'C').fill(10, 12, 28, 12, 'I').put(16, 3, 'j').put(20, 3, 'j').put(24, 3, 'j').put(18, 11, 'o'))
-j1 = (S((3, 2)).ceil(2).floor(12).door(31).fill(31, 0, 31, 8).put(8, 11, 'q').block(14, 9, 4).put(15, 8, 'a').put(10, 3, 'j').put(22, 3, 'j').put(26, 10, 'h').put(16, 6, 'r'))
-bs4 = S((4, 2), newSec=True, boss='frost').ceil(1).floor(12).fill(0, 0, 0, 8).wallR(31).beam(5, 9, 4).beam(23, 9, 4).put(22, 11, 'K')
-s43 = stage('4-3', 'Glacier Crown', 'frost', 'glacier', 'Boss: Frost Colossus', [h0, h1, h2, i1, j0, j1, bs4])
+# ── 4-2 Crystal Shaft: down a wind-swept shaft to the Frost Golem ──
+s42 = stage('4-2', 'Crystal Shaft', 'frost', 'frost', 'Mini-boss: Frost Golem', [
+    A((0, 0), ['#' + sp(30) + '#'] * 6 + ['#' + sp(11) + 'r' + sp(18) + '#', '#' + sp(30) + '#'] + ['#' + sp(10) + '$ $ $' + sp(15) + '#',
+               '#' + sp(9) + '======' + sp(15) + '#',
+               '#' + sp(30) + '#',
+               '#  P' + sp(14) + 'g' + sp(12) + '#',
+               w(24) + sp(4) + w(4), w(24) + sp(4) + w(4), w(24) + sp(4) + w(4)]),
+    A((0, 1), [w(24) + sp(4) + w(4),
+               w(6) + sp(23) + w(3), w(6) + sp(23) + w(3),
+               w(6) + sp(6) + 'b' + sp(16) + w(3),
+               w(6) + sp(23) + w(3),
+               w(6) + sp(12) + ice(11) + w(3),
+               w(6) + sp(22) + '^' + w(3), w(6) + sp(22) + '^' + w(3),
+               w(6) + sp(2) + 'r' + sp(19) + '^' + w(3),
+               w(6) + ice(7) + sp(15) + '^' + w(3),
+               w(6) + sp(22) + '^' + w(3), w(6) + sp(22) + '^' + w(3),
+               w(13) + sp(4) + w(15), w(13) + sp(4) + w(15), w(13) + sp(4) + w(15)], wind=1),
+    A((0, 2), [w(13) + sp(4) + w(15), w(13) + sp(4) + w(15),
+               '#' + sp(23) + 'j', '#', '#', '#', '#', '#',
+               '#' + sp(26) + w(5), '#' + sp(26) + w(5),
+               '#' + sp(21) + w(3) + sp(2) + w(5),
+               '#' + sp(4) + 'g' + sp(16) + w(3) + sp(2) + w(5),
+               w(10) + ice(11) + w(11), F, F]),
+    A((1, 2), ['', '', '', '', '',
+               sp(6) + '|' + sp(3) + 'z' + sp(13) + '|',
+               '', sp(14) + 'r',
+               w(5),
+               w(5) + sp(2) + 'f' + sp(4) + 'f' + sp(4) + 'f' + sp(3) + 'f' + sp(5) + 'q',
+               w(5) + sp(18) + w(9), w(5) + sp(18) + w(9),
+               w(5) + '^' * 18 + w(9), F, F]),
+    A((2, 2), [F, sp(14) + 'j' + sp(6) + 'j' + sp(9) + '#'] + [sp(31) + '#'] * 7 +
+              [sp(31) + 'D',
+               w(11) + sp(20) + 'D',
+               w(11) + sp(2) + 'C' + sp(8) + 'w' + sp(8) + 'D',
+               F, F, F]),
+    A((3, 2), ['#' + sp(30) + '#'] * 9 +
+              [sp(8) + '#' + sp(14) + '#' + sp(7) + 'D',
+               sp(8) + '#' + sp(14) + '#' + sp(7) + 'D',
+               sp(8) + '#' + sp(7) + 'k' + sp(6) + '#' + sp(7) + 'D',
+               ice(32), F, F], newSec=True, boss='frostgolem'),
+    A((4, 2), ['#' + sp(30) + '#'] * 9 + [sp(26) + 'G' + sp(4) + '#',
+               sp(22) + w(10),
+               sp(10) + '$ $ $' + sp(7) + w(10),
+               ice(22) + w(10), F, F], newSec=True),
+])
 
-write(os.path.join(os.path.dirname(__file__), '..', 'src', 'stages_w4.js'), 3, [s41, s42, s43], 'World 4: Glacier Crown')
+# ── 4-3 Glacier Crown: up the glacier to the Frost Colossus ──
+s43 = stage('4-3', 'Glacier Crown', 'frost', 'frost', 'Boss: Frost Colossus', [
+    A((0, 2), ['#', '#', '#', '#', '#', '#', '#' + sp(11) + '$ $', '#', '#' + sp(25) + 'a',
+               '#' + sp(21) + w(10),
+               '#' + sp(9) + w(6) + sp(6) + w(10),
+               '#  P' + sp(6) + w(6) + sp(2) + 'g' + sp(3) + w(10),
+               w(16) + ice(6) + w(10), F, F]),
+    A((1, 2), [w(24) + 'H' + w(7),
+               sp(10) + 'j' + sp(4) + 'j' + sp(8) + 'H' + sp(6) + '#',
+               sp(24) + 'H' + sp(6) + '#', sp(24) + 'H' + sp(6) + '#', sp(24) + 'H' + sp(6) + '#',
+               sp(24) + 'H' + sp(6) + '#', sp(24) + 'H' + sp(6) + '#', sp(24) + 'H' + sp(6) + '#',
+               sp(14) + 'r' + sp(9) + 'H' + sp(6) + '#',
+               w(6) + sp(18) + 'H' + sp(6) + '#',
+               w(6) + sp(18) + 'H' + sp(6) + '#',
+               w(6) + sp(12) + 'w' + sp(5) + 'H' + sp(6) + '#',
+               w(6) + ice(7) + '^^^' + ice(16), F, F]),
+    A((1, 1), [F, '#' + sp(19) + 'j', '#', '#', '#', '#',
+               '#' + sp(28) + w(3), '#' + sp(28) + w(3), '#' + sp(28) + w(3),
+               '#' + sp(25) + 'II' + ' ' + w(3),
+               '#' + sp(25) + '##' + ' ' + w(3),
+               '#  h' + sp(8) + 'g' + sp(13) + '##' + ' ' + w(3),
+               w(24) + 'H' + w(7), w(24) + 'H' + w(7), w(24) + 'H' + w(7)]),
+    A((2, 1), [w(27) + 'H' + w(4),
+               sp(27) + 'H   #', sp(27) + 'H   #',
+               sp(14) + 'b' + sp(12) + 'H   #',
+               sp(15) + 'r' + sp(11) + 'H   #',
+               sp(27) + 'H   #',
+               w(3) + sp(24) + 'H   #',
+               w(3) + sp(2) + 'xxx' + sp(3) + 'xxx' + sp(3) + 'xxx' + sp(7) + 'H   #',
+               w(3) + sp(24) + 'H   #'] +
+              [w(3) + sp(19) + w(10)] * 6),
+    A((2, 0), ['#'] * 8 + ['#    r', '#  ' + ice(6), '#  ' + w(6), '#' + sp(15) + 'w',
+               w(27) + 'H' + w(4), w(27) + 'H' + w(4), w(27) + 'H' + w(4)]),
+    A((3, 0), [sp(31) + '#'] * 8 + [sp(13) + 'a' + sp(17) + '#',
+               sp(12) + w(4) + sp(15) + 'D',
+               sp(12) + w(4) + sp(15) + 'D',
+               sp(5) + 'h' + sp(6) + w(4) + sp(5) + 'q' + sp(9) + 'D',
+               ice(32), F, F]),
+    A((4, 0), ['#' + sp(30) + '#'] * 9 +
+              [sp(3) + w(5) + sp(15) + w(5) + sp(3) + '#',
+               sp(3) + w(5) + sp(15) + w(5) + sp(3) + '#',
+               sp(3) + w(5) + sp(12) + 'K' + sp(2) + w(5) + sp(3) + '#',
+               ice(32), F, F], newSec=True, boss='frost'),
+])
+
+write(os.path.join(os.path.dirname(__file__), '..', 'src', 'stages_w4.js'), 3, [s41, s42, s43], 'World 4: Frostbound Peaks (rebuilt)')

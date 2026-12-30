@@ -1,52 +1,189 @@
-"""World 3: Moonspire Keep. New: firebars (F), cannons (c fires left, e fires right), dark crypts."""
+"""World 3: Moonlit Castle (rebuilt). Hand-drawn screens: a rampart climb, a dark crypt staircase down to the Bone
+Captain, and a zig-zag tower ascent to the Necromancer. Cannons, crushers, crumbling bridges, timed blocks."""
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
-from painter import S, stage, write
+from painter import A, stage, write
 
-# ── 3-1 Castle Bridge ──
-a0 = S((0, 2)).floor(12).wallL(0).put(3, 11, 'P').put(16, 11, 'g').block(22, 10, 4, 2).put(24, 9, 'c').beam(10, 9, 6).coins(10, 8, 3)
-a1 = (S((1, 2)).floor(12, 0, 5).floor(12, 24, 31).put(8, 12, 'f').put(12, 12, 'f').put(16, 12, 'f').put(20, 12, 'f')
-      .block(28, 10, 2, 2).put(29, 9, 'c').put(14, 3, 'b').put(14, 7, 'r'))
-a2 = (S((2, 2)).floor(12).block(24, 0, 8, 8).ladder(28, 0, 11).put(14, 8, 'F').put(8, 11, 'q').put(20, 11, 'h'))
-t1 = (S((2, 1)).wallL(0).wallR(31).floor(14).ladder(28, 9, 14).block(20, 9, 8).block(29, 9, 2).block(11, 7, 6).block(1, 5, 8)
-      .ladder(4, 0, 4).fill(0, 0, 31, 0).ladder(4, 0, 4).put(18, 4, 'F').put(15, 3, 'r').put(1, 12, 'e'))
-r0 = (S((2, 0)).wallL(0).floor(12, 0, 15).ladder(4, 12, 14).spikes(16, 31, 14).put(7, 11, 'C').put(12, 8, 'F').put(16, 11, '|').put(17, 11, 'm').put(24, 7, 'F'))
-r1 = (S((3, 0)).put(8, 11, '|').floor(12, 7, 31).put(14, 11, 'q').block(22, 10, 2, 2).block(24, 9, 4, 3).put(26, 8, 'c').put(26, 6, 'r'))
-r2 = (S((4, 0)).floor(12, 0, 6).spikes(7, 24).floor(13, 7, 24).floor(12, 25, 31).beam(8, 9, 4).beam(15, 9, 4).beam(22, 9, 4).put(13, 6, 'F').put(20, 6, 'F'))
-r3 = S((5, 0)).floor(12).wallR(31).put(10, 11, 'g').block(16, 10, 3, 2).put(17, 9, 'a').put(27, 11, 'G')
-s31 = stage('3-1', 'Castle Bridge', 'castle', 'castle', 'Cannons and firebars', [a0, a1, a2, t1, r0, r1, r2, r3])
+F = '#' * 32
+def sp(n): return ' ' * n
+def w(n): return '#' * n
 
-# ── 3-2 Crypt Descent (dark below) ──
-e0 = S((0, 0)).ceil(1).wallL(0).floor(12).put(3, 11, 'P').beam(12, 8, 5).coins(12, 7, 3).put(22, 11, 'g').block(26, 10, 4, 2)
-e1 = (S((1, 0)).ceil(2).floor(12).put(9, 8, 'F').put(21, 7, 'F').put(15, 11, 'q').coins(13, 11, 3))
-e2 = (S((2, 0)).ceil(2).floor(12).pit(26, 28).wallR(31).put(10, 11, 'g').block(16, 9, 4, 1).put(17, 8, 'a').put(22, 11, 'h'))
-d1 = (S((2, 1), dark=True).fill(0, 0, 31, 0).clear(26, 0, 28, 0).wallL(0).wallR(31).block(21, 4, 10).block(9, 8, 10).put(13, 6, 'b')
-      .put(12, 7, 'g').floor(12).pit(2, 4).put(29, 10, 't'))
-k2 = (S((2, 2), dark=True).ceil(2).clear(2, 0, 4, 2).wallR(31).floor(12).fill(6, 3, 6, 9).block(20, 10, 3).put(21, 9, 'r')
-      .put(12, 11, 'F').put(16, 3, 's').put(26, 3, 's'))
-k1 = (S((1, 2), dark=True).ceil(2).floor(12).pit(9, 13).fill(9, 12, 13, 12, 'x').put(20, 3, 's').put(24, 11, 'g').put(5, 11, 'g')
-      .pit(18, 20).beam(17, 9, 5).spikes(9, 13, 14).spikes(18, 20, 14))
-k0 = (S((0, 2), dark=True).ceil(2).wallL(0).floor(12).ladder(3, 12, 14).put(9, 11, 'q').put(16, 9, 'F').put(22, 11, 'w'))
-l0 = (S((0, 3), dark=True).ceil(2).ladder(3, 0, 11).wallL(0).floor(12).put(7, 11, 'C').put(18, 11, 'g').put(26, 3, 's'))
-l1 = (S((1, 3), dark=True).ceil(2).floor(12, 0, 3).spikes(4, 25).floor(13, 4, 25).floor(12, 26, 31)
-      .put(6, 10, '1').put(10, 9, '2').put(14, 9, '3').put(18, 9, '1').put(22, 10, '2').put(16, 5, 'F').put(19, 6, 'r'))
-l2 = (S((2, 3), dark=True).ceil(2).floor(12).door(31).put(6, 11, 'q').put(16, 11, 'o').block(12, 8, 4).put(13, 7, 'a').put(24, 10, 'h'))
-mb = S((3, 3), newSec=True, boss='captain').ceil(1).floor(12).fill(0, 0, 0, 8).wallR(31).door(31).beam(5, 9, 4).beam(23, 9, 4).put(16, 11, 'k')
-x3 = S((4, 3), newSec=True).ceil(1).floor(12).fill(0, 0, 0, 8).wallR(31).beam(4, 9, 3).beam(10, 6, 3).put(11, 5, 'r').coins(14, 11, 3).put(24, 11, 'G')
-s32 = stage('3-2', 'Crypt Descent', 'castle', 'crypt', 'Mini-boss: Iron Captain', [e0, e1, e2, d1, k2, k1, k0, l0, l1, l2, mb, x3])
+# ── 3-1 Castle Ramparts: courtyard, tower climb, ramparts to the keep ──
+s31 = stage('3-1', 'Castle Ramparts', 'castle', 'castle', 'Up the tower and along the walls', [
+    A((0, 1), ['#', '#', '#', '#', '#', '#', '#', '#',
+               '#' + sp(12) + '$ $ $',
+               '#' + sp(16) + '=======' + sp(5) + 'a',
+               '#' + sp(25) + w(6),
+               '#  P' + sp(10) + 'g' + sp(9) + w(8),
+               w(10) + sp(3) + w(19), w(10) + sp(3) + w(19), w(10) + sp(3) + w(19)]),
+    A((1, 1), ['', '', '', sp(26) + 'b', '', sp(20) + 'r', '', '', sp(19) + '====', sp(13) + w(5),
+               w(6) + sp(7) + w(5) + sp(12) + 'c',
+               w(6) + sp(3) + 'q' + sp(3) + w(5) + sp(6) + w(8),
+               w(18) + sp(6) + w(8), w(18) + sp(6) + w(8), w(18) + sp(6) + w(8)]),
+    A((2, 1), [sp(24) + '#  H   #'] * 3 + [sp(18) + 'b     #  H   #'] + [sp(24) + '#  H   #'] * 4 +
+              [sp(14) + 'a' + sp(9) + '#  H   #',
+               sp(12) + '=====' + sp(10) + 'H   #',
+               sp(27) + 'H   #',
+               sp(5) + 'g' + sp(12) + 'C' + sp(8) + 'H   #',
+               w(8) + sp(3) + w(21), w(8) + '^^^' + w(21), F]),
+    A((2, 0), ['#'] * 8 + ['#' + sp(21) + 'a', '#' + sp(21) + '#',
+               w(10) + sp(12) + '#',
+               w(10) + sp(8) + 'q' + sp(3) + '#',
+               w(27) + 'H' + w(4), w(27) + 'H' + w(4), w(27) + 'H' + w(4)]),
+    A((3, 0), ['', '', '', sp(15) + 'b', '', '', '', '', sp(14) + 'r', sp(30) + 'c', sp(25) + w(7), sp(25) + w(7),
+               w(7) + sp(3) + 'xxx' + sp(3) + 'xxx' + sp(2) + 'xx' + sp(2) + w(7),
+               w(7) + sp(18) + w(7), w(7) + sp(18) + w(7)]),
+    A((4, 0), ['', '', '', sp(11) + 'H    r a'] + [sp(11) + 'H' + w(8)] * 6 +
+              [w(6) + sp(5) + 'H' + w(8),
+               w(6) + sp(5) + 'H' + w(8) + sp(5) + 'q',
+               F, F, F]),
+    A((5, 0), [sp(31) + '#'] * 8 + [sp(13) + '$ $' + sp(15) + '#',
+               sp(31) + '#',
+               sp(20) + 'o' + sp(5) + 'G' + sp(4) + '#',
+               sp(16) + w(16),
+               w(13) + sp(3) + w(16), w(13) + sp(3) + w(16), w(13) + sp(3) + w(16)]),
+])
 
-# ── 3-3 Moonspire Tower ──
-b0 = S((0, 4)).floor(12).wallL(0).put(3, 11, 'P').put(14, 11, 'g').beam(18, 9, 5).coins(18, 8, 3).put(24, 11, 'q')
-b1 = (S((1, 4)).floor(12).block(12, 0, 8, 9).ladder(15, 0, 11).wallR(31).put(26, 11, 'c').put(6, 11, 'w').beam(22, 9, 4).put(24, 7, 'r'))
-u1 = (S((1, 3)).wallL(0).wallR(31).fill(0, 0, 31, 0).fill(0, 14, 31, 14).ladder(15, 11, 14).block(10, 11, 10).put(15, 11, 'H')
-      .block(21, 8, 6).block(13, 5, 7).ladder(16, 0, 4).put(20, 7, 'F').put(30, 3, 't').put(6, 3, 'b').put(4, 10, 'h'))
-u2 = (S((1, 2)).wallL(0).wallR(31).fill(0, 0, 31, 0).fill(0, 14, 31, 14).ladder(16, 11, 14).block(12, 11, 9).put(16, 11, 'H')
-      .put(22, 10, 'n').put(23, 3, '|').put(23, 11, '|').block(26, 3, 5).ladder(28, 0, 2).put(1, 6, 'e').put(18, 6, 'r').put(6, 8, 'b'))
-u3 = (S((1, 1)).wallL(0).wallR(31).fill(0, 0, 31, 0).fill(0, 14, 31, 14).ladder(28, 9, 14).block(24, 9, 7).put(28, 9, 'H')
-      .fill(11, 9, 23, 9, 'x').block(2, 9, 9).ladder(5, 0, 8).put(17, 5, 'F').put(14, 6, 'r').put(13, 3, 'b').spikes(1, 27, 13).fill(28, 13, 28, 13, 'H'))
-r0b = (S((1, 0)).wallL(0).floor(12).ladder(5, 12, 14).put(8, 11, 'C').put(18, 11, 'q').block(22, 10, 3, 2).put(23, 9, 'a'))
-r1b = (S((2, 0)).floor(12).door(31).fill(31, 0, 31, 8).put(8, 8, 'F').put(16, 7, 'F').put(24, 8, 'F').put(12, 11, 'g').put(20, 11, 'g').put(27, 11, 'h'))
-boss = S((3, 0), newSec=True, boss='necro').ceil(1).floor(12).fill(0, 0, 0, 8).wallR(31).beam(5, 9, 4).beam(23, 9, 4).beam(13, 6, 6).put(22, 11, 'K')
-s33 = stage('3-3', 'Moonspire Tower', 'castle', 'castle', 'Boss: The Necromancer', [b0, b1, u1, u2, u3, r0b, r1b, boss])
+# ── 3-2 Crypt Descent: a staircase of dark vaults down to the Bone Captain ──
+s32 = stage('3-2', 'Crypt Descent', 'castle', 'castle', 'Mini-boss: Bone Captain', [
+    A((0, 0), ['#', '#', '#' + sp(25) + 's', '#', '#', '#', '#', '#',
+               '#' + sp(12) + '$ $ $',
+               '#' + sp(11) + '=======',
+               '#' + sp(22) + w(9),
+               '#  P' + sp(6) + '####' + sp(4) + 'g' + sp(4) + w(9),
+               F, F, F]),
+    A((1, 0), ['', '', sp(25) + 'a', sp(20) + w(12), sp(20) + w(12)] + [sp(20) + '#' + sp(10) + '#'] * 4 +
+              [sp(31) + '#',
+               w(5) + sp(26) + '#',
+               w(9) + sp(4) + 'q' + sp(9) + 'h' + sp(7) + '#',
+               w(26) + 'H' + w(5), w(26) + 'H' + w(5), w(26) + 'H' + w(5)]),
+    A((1, 1), [w(26) + 'H' + w(5),
+               '#' + sp(25) + 'H',
+               '#' + sp(25) + 'H',
+               '#' + sp(11) + 'b' + sp(13) + 'H',
+               '#' + sp(25) + 'H',
+               '#' + sp(25) + 'H',
+               '#' + sp(25) + 'H',
+               '###H##' + sp(3) + '===' + sp(2) + '===' + ' ' + w(12) + 'H#',
+               '#  H' + sp(14) + w(12) + 'H#',
+               '#  H' + sp(26) + 'H#',
+               '#  H' + sp(26) + 'H#',
+               '#  H r' + sp(16) + 'g' + sp(7) + 'H#',
+               w(10) + '^' * 7 + w(15), F, F], dark=True),
+    A((2, 1), [F, F, sp(17) + 'XX' + sp(12) + '#', sp(17) + 'XX' + sp(12) + '#', sp(31) + '#', sp(24) + 'b' + sp(6) + '#',
+               sp(31) + '#',
+               w(7) + sp(24) + '#', w(7) + sp(24) + '#',
+               w(7) + sp(2) + 'C' + sp(21) + '#',
+               w(13) + sp(18) + '#',
+               w(13) + sp(9) + 'q' + sp(8) + '#',
+               w(28) + 'H###', w(28) + 'H###', w(28) + 'H###'], dark=True),
+    A((2, 2), [w(28) + 'H###',
+               '#' + sp(17) + 's' + sp(9) + 'H',
+               '#' + sp(27) + 'H',
+               '#' + sp(5) + 'b' + sp(21) + 'H',
+               '#' + sp(21) + w(10),
+               '#' + sp(8) + 'r' + sp(12) + w(10),
+               '#' + sp(14) + '====',
+               '#',
+               '#' + sp(7) + '====',
+               '#',
+               '#' + sp(11) + '|m' + sp(10) + '|',
+               '#  g',
+               w(12) + '^' * 13 + w(7), F, F], dark=True),
+    A((3, 2), [F, F, F, F, '#' + sp(30) + '#', '#' + sp(30) + '#',
+               '#' + sp(11) + 'r' + sp(18) + '#',
+               '#' + sp(13) + 'b' + sp(16) + '#',
+               '#' + sp(30) + '#',
+               '#' + sp(11) + '2' + sp(18) + '#',
+               sp(8) + '1' + sp(7) + '3' + sp(3) + '1' + sp(10) + '#',
+               sp(27) + 'q' + sp(3) + '#',
+               w(6) + '^' * 16 + '##H' + w(7), w(24) + 'H' + w(7), w(24) + 'H' + w(7)], dark=True),
+    A((3, 3), [w(24) + 'H' + w(7)] + ['#' + sp(23) + 'H  XX  #'] * 2 + ['#' + sp(23) + 'H' + sp(6) + '#'] * 6 +
+              ['#' + sp(23) + 'H' + sp(6) + 'D'] * 2 +
+              ['#  h' + sp(5) + 'C' + sp(14) + 'H' + sp(6) + 'D', F, F, F], dark=True),
+    A((4, 3), ['#' + sp(30) + '#'] * 9 + [sp(31) + 'D',
+               sp(6) + '####' + sp(12) + '####' + sp(5) + 'D',
+               sp(6) + '####' + sp(6) + 'k' + sp(5) + '####' + sp(5) + 'D',
+               F, F, F], newSec=True, boss='captain'),
+    A((5, 3), ['#' + sp(30) + '#'] * 9 + [sp(26) + 'G' + sp(4) + '#',
+               sp(20) + w(12),
+               sp(9) + '$ $ $' + sp(6) + w(12),
+               F, F, F], newSec=True),
+])
 
-write(os.path.join(os.path.dirname(__file__), '..', 'src', 'stages_w3.js'), 2, [s31, s32, s33], 'World 3: Moonspire Keep')
+# ── 3-3 Moonspire Tower: zig-zag up the spire to the Necromancer ──
+s33 = stage('3-3', 'Moonspire Tower', 'castle', 'castle', 'Boss: Necromancer', [
+    A((0, 4), ['#', '#', '#', '#', '#', '#', '#', '#',
+               '#' + sp(17) + '$ $ $',
+               '#' + sp(16) + '=======' + sp(5) + 'a',
+               '#' + sp(25) + w(6),
+               '#  P' + sp(10) + 'g' + sp(9) + w(8),
+               F, F, F]),
+    A((1, 4), [w(20) + 'H' + w(11), w(20) + 'H' + w(11),
+               sp(20) + 'H' + sp(10) + '#',
+               sp(8) + 'b' + sp(11) + 'H' + sp(10) + '#',
+               sp(20) + 'H' + sp(10) + '#',
+               sp(20) + 'H' + sp(10) + '#',
+               sp(10) + 'r' + sp(9) + 'H' + sp(10) + '#',
+               sp(20) + 'H' + sp(10) + '#',
+               sp(20) + 'H' + sp(10) + '#',
+               sp(3) + '|m' + sp(10) + '|' + sp(4) + 'H' + sp(10) + '#',
+               w(4) + sp(16) + 'H' + sp(10) + '#',
+               w(4) + sp(13) + 'C' + sp(2) + 'H' + sp(5) + 'q' + sp(4) + '#',
+               w(4) + '^' * 11 + w(17), F, F]),
+    A((1, 3), [F, F, '#' + sp(23) + 's', '#', '#', '#', '#', '#',
+               '#' + sp(25) + w(6), '#' + sp(25) + w(6),
+               '#' + sp(21) + w(10),
+               '#  h' + sp(6) + 'g' + sp(11) + w(10),
+               w(20) + 'H' + w(11), w(20) + 'H' + w(11), w(20) + 'H' + w(11)]),
+    A((2, 3), [w(26) + 'H' + w(5),
+               sp(26) + 'H    #', sp(26) + 'H    #',
+               sp(13) + 'b' + sp(12) + 'H    #',
+               sp(26) + 'H    #',
+               sp(12) + 'r' + sp(13) + 'H    #',
+               sp(26) + 'H    #', sp(26) + 'H    #',
+               w(6) + sp(2) + 'xxx' + sp(3) + 'xxx' + sp(9) + 'H    #',
+               w(6) + sp(20) + 'H  q #'] +
+              [w(6) + sp(14) + w(12)] * 5),
+    A((2, 2), [F, F, sp(15) + 'r' + sp(15) + '#', sp(9) + 'b' + sp(21) + '#', sp(15) + '|' + sp(15) + '#'] +
+              [sp(31) + '#'] * 4 +
+              [w(12) + sp(19) + '#',
+               w(12) + sp(2) + 'n' + sp(16) + '#',
+               w(12) + sp(3) + '|' + sp(15) + '#',
+               w(12) + '^' * 8 + w(6) + 'H' + w(5), w(26) + 'H' + w(5), w(26) + 'H' + w(5)]),
+    A((1, 2), [w(4) + 'H' + w(27)] + ['#   H'] * 7 + ['#   H' + sp(11) + 'F'] +
+              [w(10) + sp(12) + w(10), w(10) + sp(12) + w(10),
+               w(10) + sp(3) + 'g' + sp(8) + w(10),
+               F, F, F]),
+    A((1, 1), [w(26) + 'H' + w(5),
+               '#' + sp(25) + 'H' + sp(4) + '#',
+               '#' + sp(11) + 'b' + sp(13) + 'H' + sp(4) + '#',
+               '#' + sp(25) + 'H  h #',
+               '#' + sp(19) + w(12),
+               '#' + sp(30) + '#',
+               '#' + sp(13) + '====' + sp(13) + '#',
+               '#' + sp(30) + '#',
+               '#' + sp(21) + 'b' + sp(8) + '#',
+               '#' + sp(7) + '====' + sp(19) + '#',
+               '#' + sp(30) + '#', '#' + sp(30) + '#',
+               w(4) + 'H' + w(4) + '^' * 16 + w(7), w(4) + 'H' + w(27), w(4) + 'H' + w(27)]),
+    A((1, 0), ['#', '#', '#', '#', '#', '#', '#', '#',
+               '#' + sp(8) + '$ $ $',
+               '#' + sp(7) + '=====',
+               '#',
+               '#  h' + sp(10) + 'g',
+               w(26) + 'H' + w(5), w(26) + 'H' + w(5), w(26) + 'H' + w(5)]),
+    A((2, 0), [sp(31) + '#'] * 3 + [sp(20) + 'b' + sp(10) + '#'] + [sp(31) + '#'] * 2 + [sp(16) + 'F' + sp(14) + '#'] +
+              [sp(31) + '#'] * 2 + [sp(31) + 'D'] * 2 +
+              [sp(12) + '|m' + sp(7) + '|' + sp(9) + 'D',
+               w(7) + ' xxx' + sp(11) + 'xxx' + w(7),
+               w(7) + sp(18) + w(7), w(7) + sp(18) + w(7)]),
+    A((3, 0), ['#' + sp(30) + '#'] * 8 +
+              ['#  ====' + sp(18) + '====  #',
+               sp(31) + '#',
+               sp(13) + w(6) + sp(12) + '#',
+               sp(13) + w(6) + sp(5) + 'K' + sp(6) + '#',
+               F, F, F], newSec=True, boss='necro'),
+])
+
+write(os.path.join(os.path.dirname(__file__), '..', 'src', 'stages_w3.js'), 2, [s31, s32, s33], 'World 3: Moonlit Castle (rebuilt)')

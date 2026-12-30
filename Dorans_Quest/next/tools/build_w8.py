@@ -1,46 +1,148 @@
-"""World 8: Furnace Bastion. New: conveyor belts (< carries left, > carries right). Plus crushers, molten pits, saws, cannons."""
+"""World 8: Iron Foundry (rebuilt). Conveyor belts (< >) that push you, crusher lines, saw tracks, molten pools crossed
+on moving and falling platforms, and a lift ride up to the Iron Tyrant."""
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
-from painter import S, stage, write
+from painter import A, stage, write
 
-def molten(s, x0, x1, y=12):
-    return s.clear(x0, y, x1, 14).fill(x0, y + 1, x1, 14, '~')
+F = '#' * 32
+def sp(n): return ' ' * n
+def w(n): return '#' * n
+def molten(n): return '~' * n
 
-# ── 8-1 Conveyor Halls ──
-a0 = S((0, 0)).wallL(0).ceil(1).floor(12).put(3, 11, 'P').fill(8, 12, 20, 12, '>').put(15, 11, 'g').beam(22, 9, 4).coins(22, 8, 2).put(28, 11, 'w')
-a1 = S((1, 0)).ceil(1).floor(12).fill(0, 12, 12, 12, '<').fill(16, 12, 30, 12, '>').crusher(6, 2).crusher(22, 2).put(26, 11, 'q').put(14, 7, 'r').block(13, 9, 3)
-molten(a1, 13, 15); a1.block(13, 9, 3)
-a2 = S((2, 0)).ceil(1).floor(12).fill(0, 12, 9, 12, '>').put(12, 7, 'z').put(10, 7, '|').put(21, 7, '|').put(24, 11, 'a').pit(26, 28).wallR(31).put(18, 11, 'h')
-b0 = (S((2, 1)).fill(0, 0, 25, 0).fill(29, 0, 31, 0).wallL(0).wallR(31).block(20, 4, 11).fill(20, 4, 30, 4, '<').block(4, 8, 13).fill(4, 8, 16, 8, '<')
-      .floor(12).fill(5, 12, 30, 12, '>').pit(1, 3).put(10, 7, 'g').put(14, 3, 'b').put(29, 10, 't').put(8, 5, 'r'))
-c0 = S((2, 2)).ceil(2).clear(1, 0, 3, 2).wallL(0).floor(12).put(6, 11, 'C').fill(10, 12, 26, 12, '<').put(16, 11, 'o').put(24, 7, 'F')
-c1 = S((3, 2)).ceil(2).floor(12).put(4, 10, '1').put(8, 9, '2').put(12, 9, '3').put(16, 9, '1').put(20, 10, '2').put(26, 11, 'q')
-molten(c1, 3, 23)
-c2 = S((4, 2)).ceil(2).floor(12).wallR(31).fill(2, 12, 18, 12, '>').crusher(8, 3).crusher(14, 3).put(22, 11, 'g').put(27, 11, 'G').put(20, 7, 'r').block(19, 9, 3)
-s81 = stage('8-1', 'Conveyor Halls', 'iron', 'forge', 'Conveyor belts and crushers', [a0, a1, a2, b0, c0, c1, c2])
+# ── 8-1 Conveyor Halls: belts and presses, down the slag chute and back up the lift ──
+s81 = stage('8-1', 'Conveyor Halls', 'iron', 'forge', 'Belts that push and presses that fall', [
+    A((0, 0), ['#', '#', '#', '#', '#', '#', '#' + sp(13) + '$ $ $', '#', '#', '#' + sp(12) + '=' * 7,
+               '#' + sp(25) + w(3),
+               '#  P' + sp(20) + 'g ' + w(3),
+               w(10) + '>' * 11 + w(11), F, F]),
+    A((1, 0), ['', sp(8) + 'XX' + sp(5) + 'XX' + sp(5) + 'XX', sp(8) + 'XX' + sp(5) + 'XX' + sp(5) + 'XX',
+               '', '', '', '', '', sp(12) + 'r', '', '',
+               sp(29) + 'q',
+               w(4) + '<' * 24 + w(4), F, F]),
+    A((2, 0), [sp(31) + '#'] * 9 + [sp(25) + 'c' + sp(5) + '#',
+               sp(24) + w(3) + sp(4) + '#',
+               sp(5) + 'h' + sp(18) + w(3) + sp(4) + '#',
+               w(14) + sp(4) + w(14), w(14) + sp(4) + w(14), w(14) + sp(4) + w(14)]),
+    A((2, 1), [w(14) + sp(4) + w(14), '#', '#', '#', '#', '#',
+               '#' + sp(11) + '>' * 13,
+               '#' + sp(11) + w(13),
+               '#',
+               '#' + sp(5) + 'r',
+               '#',
+               '#' + sp(17) + 'g' + sp(9) + 'C',
+               w(5) + '^' * 5 + w(22), F, F]),
+    A((3, 1), ['', '', '', sp(13) + '|' + sp(6) + '|', sp(24) + 'b', sp(13) + 'Z', '', '', sp(20) + 'Z', sp(13) + '|' + sp(6) + '|',
+               sp(8) + '====' + sp(3) + '====' + sp(3) + '====',
+               '',
+               w(6) + '^' * 20 + w(6), F, F]),
+    A((4, 1), [w(26) + 'H' + w(5),
+               sp(20) + 'XX' + sp(4) + 'H' + sp(4) + '#', sp(20) + 'XX' + sp(4) + 'H' + sp(4) + '#'] +
+              [sp(26) + 'H' + sp(4) + '#'] * 8 +
+              [sp(14) + 'q' + sp(11) + 'H' + sp(4) + '#',
+               w(8) + '<' * 13 + w(11), F, F]),
+    A((4, 0), ['#', '#', '#', '#', '#', '#', '#', '#', '#      r', '#   ======', '#',
+               '#' + sp(13) + 'g',
+               w(26) + 'H' + w(5), w(26) + 'H' + w(5), w(26) + 'H' + w(5)]),
+    A((5, 0), [sp(31) + '#'] * 11 + [sp(16) + 'o' + sp(10) + 'G' + sp(3) + '#',
+               w(4) + '>' * 17 + w(11), F, F]),
+])
 
-# ── 8-2 Smelting Works: up past the furnaces to the Forge Golem ──
-d0 = S((0, 3)).wallL(0).floor(12).put(3, 11, 'P').fill(8, 12, 24, 12, '>').put(14, 11, 'g').put(20, 11, 'w').beam(10, 9, 5).coins(10, 8, 3)
-d1 = S((1, 3)).floor(12).block(14, 0, 6, 9).ladder(16, 0, 11).wallR(31).put(25, 11, 'a').put(6, 11, 'q').put(24, 7, 'r').beam(22, 9, 4).put(10, 11, 'C')
-v1 = (S((1, 2)).wallL(0).wallR(31).fill(0, 0, 31, 0).fill(0, 14, 31, 14).ladder(16, 11, 14).block(12, 11, 9).put(16, 11, 'H')
-      .block(22, 8, 7).fill(22, 8, 28, 8, '<').block(13, 5, 7).fill(13, 5, 19, 5, '>').ladder(16, 0, 4).put(4, 7, 'e').put(30, 3, 't').put(7, 11, 'h'))
-molten(v1, 1, 11, 13); molten(v1, 21, 30, 13)
-v2 = (S((1, 1)).wallL(0).wallR(31).fill(0, 0, 31, 0).fill(0, 14, 31, 14).ladder(16, 11, 14).block(13, 11, 7).put(16, 11, 'H')
-      .put(22, 10, 'n').put(23, 3, '|').put(23, 11, '|').block(26, 3, 5).ladder(28, 0, 2).put(8, 6, 'Z').put(8, 3, '|').put(8, 10, '|').put(19, 5, 'r'))
-molten(v2, 1, 12, 13); molten(v2, 20, 30, 13)
-e0 = S((1, 0)).wallL(0).floor(12).ladder(28, 12, 14).put(24, 11, 'C').fill(2, 12, 20, 12, '<').put(12, 11, 'g').crusher(8, 2).put(16, 6, 'b')
-e1 = S((2, 0)).floor(12).door(31).fill(31, 0, 31, 8).put(6, 11, 'q').crusher(12, 2).crusher(18, 2).put(24, 11, 'a').put(27, 10, 'h').put(15, 7, 'r').block(14, 9, 3)
-mb8 = S((3, 0), newSec=True, boss='forge').floor(12).fill(0, 0, 0, 8).wallR(31).door(31).beam(5, 9, 4).beam(23, 9, 4).put(16, 11, 'k')
-x8 = S((4, 0), newSec=True).floor(12).fill(0, 0, 0, 8).wallR(31).coins(10, 11, 3).put(25, 11, 'G').fill(4, 12, 20, 12, '>')
-s82 = stage('8-2', 'Smelting Works', 'iron', 'forge', 'Mini-boss: Forge Golem', [d0, d1, v1, v2, e0, e1, mb8, x8])
+# ── 8-2 Smelting Works: down from the furnace top, across the molten gallery to the Forge Golem ──
+s82 = stage('8-2', 'Smelting Works', 'iron', 'forge', 'Mini-boss: Forge Golem', [
+    A((0, 0), ['#' + sp(30) + '#'] * 6 + ['#' + sp(10) + 'r' + sp(19) + '#', '#' + sp(30) + '#',
+               '#' + sp(9) + '$ $ $' + sp(16) + '#',
+               '#' + sp(8) + '======' + sp(16) + '#',
+               '#' + sp(30) + '#',
+               '#  P' + sp(10) + 'g' + sp(16) + '#',
+               w(22) + sp(4) + w(6), w(22) + sp(4) + w(6), w(22) + sp(4) + w(6)]),
+    A((0, 1), [w(22) + sp(4) + w(6), '#', '#', '#', '#', '#', '#', '#',
+               '#    r', '#  ' + w(5), '#',
+               '#' + sp(15) + 'g' + sp(10) + 'C',
+               w(9) + sp(3) + w(20), w(9) + molten(3) + w(20), w(9) + molten(3) + w(20)]),
+    A((1, 1), ['', '', '', '', '', '',
+               sp(4) + '|' + sp(5) + 'z' + sp(16) + '|',
+               sp(15) + 'r', '', '',
+               sp(3) + '|m' + sp(10) + '|m' + sp(10) + '|',
+               '',
+               w(4) + sp(24) + w(4), w(4) + molten(24) + w(4), w(4) + molten(24) + w(4)]),
+    A((2, 1), [F] + [sp(31) + '#'] * 7 + [sp(12) + 'a' + sp(18) + '#',
+               sp(11) + w(4) + sp(16) + '#', sp(11) + w(4) + sp(16) + '#',
+               sp(4) + 'q' + sp(6) + w(4) + sp(16) + '#',
+               w(16) + '<' * 6 + w(2) + sp(4) + w(4), w(24) + sp(4) + w(4), w(24) + sp(4) + w(4)]),
+    A((2, 2), [w(24) + sp(4) + w(4)] * 4 + ['#' + sp(3) + 'v' * 16, '#', '#', '#', '#', '#', '#',
+               '#  h' + sp(10) + 'g',
+               w(6) + '>' * 10 + w(16), F, F]),
+    A((3, 2), [F, F, F, F, sp(14) + 'XX' + sp(15) + '#', sp(14) + 'XX' + sp(15) + '#',
+               sp(31) + '#', sp(31) + '#', sp(31) + '#',
+               sp(31) + 'D', sp(31) + 'D',
+               sp(6) + 'C' + sp(14) + 'w' + sp(9) + 'D',
+               F, F, F]),
+    A((4, 2), ['#' + sp(30) + '#'] * 8 +
+              ['#  ====' + sp(18) + '====  #',
+               sp(31) + 'D', sp(31) + 'D',
+               sp(16) + 'k' + sp(14) + 'D',
+               w(6) + '>' * 6 + w(8) + '<' * 6 + w(6), F, F], newSec=True, boss='forge'),
+    A((5, 2), ['#' + sp(30) + '#'] * 9 + [sp(26) + 'G' + sp(4) + '#',
+               sp(22) + w(10),
+               sp(8) + '$ $ $' + sp(9) + w(10),
+               F, F, F], newSec=True),
+])
 
-# ── 8-3 Boiler Lift ──
-f0 = S((0, 0)).wallL(0).ceil(1).floor(12).put(3, 11, 'P').put(12, 11, 'g').crusher(16, 2).put(24, 11, 'w').coins(8, 8, 3).put(26, 7, 'r').block(25, 9, 3)
-f1 = S((1, 0)).ceil(1).floor(12).fill(2, 12, 29, 12, '<').put(8, 7, 'Z').put(8, 3, '|').put(8, 11, '|').put(20, 7, 'Z').put(20, 3, '|').put(20, 11, '|').put(14, 11, 'q')
-f2 = S((2, 0)).ceil(1).floor(12).put(4, 11, 'C').put(10, 10, '|').put(11, 10, 'm').put(26, 10, '|').put(18, 4, 'b').put(18, 6, 'r')
-molten(f2, 9, 27)
-f3 = S((3, 0)).ceil(1).floor(12).fill(0, 12, 14, 12, '>').crusher(6, 2).crusher(11, 2).block(16, 9, 3).put(17, 7, 'r').put(20, 11, 'a').put(24, 11, 'q').put(27, 10, 'h').door(31).fill(31, 0, 31, 8)
-bs8 = S((4, 0), newSec=True, boss='iron').ceil(1).floor(12).fill(0, 0, 0, 8).wallR(31).beam(5, 9, 4).beam(23, 9, 4).put(22, 11, 'K')
-s83 = stage('8-3', 'Boiler Lift', 'iron', 'forge', 'Boss: Iron Behemoth', [f0, f1, f2, f3, bs8])
+# ── 8-3 Boiler Lift: down the pressure shaft, through the pipe works, up the lift to the Iron Tyrant ──
+s83 = stage('8-3', 'Boiler Lift', 'iron', 'forge', 'Boss: Iron Tyrant', [
+    A((0, 0), ['#', '#', '#', '#', '#', '#' + sp(9) + '$ $ $', '#', '#' + sp(15) + 'F', '#', '#', '#',
+               '#  P' + sp(20) + 'g',
+               F, F, F]),
+    A((1, 0), [sp(31) + '#'] * 9 + [sp(27) + 'a' + sp(3) + '#',
+               sp(26) + w(3) + sp(2) + '#',
+               sp(8) + 'q' + sp(17) + w(3) + sp(2) + '#',
+               w(4) + '>' * 16 + sp(4) + w(8), w(20) + sp(4) + w(8), w(20) + sp(4) + w(8)]),
+    A((1, 1), [w(20) + sp(4) + w(8),
+               '#' + sp(23) + 'r' + sp(6) + '#',
+               '#' + sp(30) + '#',
+               '#' + sp(11) + 'b' + sp(18) + '#',
+               '#' + sp(15) + w(13) + sp(2) + '#',
+               '#' + sp(30) + '#', '#' + sp(30) + '#',
+               '#' + sp(5) + '|' + sp(3) + 'z' + sp(5) + '|' + sp(14) + '#',
+               '#' + sp(2) + w(12) + sp(16) + '#',
+               '#' + sp(30) + '#', '#' + sp(30) + '#', '#' + sp(30) + '#',
+               w(8) + sp(4) + w(20), w(8) + sp(4) + w(20), w(8) + sp(4) + w(20)]),
+    A((1, 2), [w(8) + sp(4) + w(20), '#' + sp(19) + 'XX', '#' + sp(19) + 'XX', '#', '#', '#', '#', '#', '#', '#', '#',
+               '#   h' + sp(11) + 'g' + sp(9) + 'C',
+               w(12) + '>' * 14 + w(6), F, F]),
+    A((2, 2), ['', '', '', '', sp(10) + '|' + sp(9) + '|', '', '', sp(10) + 'Z' + sp(9) + 'Z',
+               sp(15) + 'r',
+               sp(10) + '|' + sp(9) + '|', '',
+               sp(6) + 'f' + sp(4) + 'f' + sp(4) + 'f' + sp(4) + 'f',
+               w(4) + sp(22) + w(6), w(4) + molten(22) + w(6), w(4) + molten(22) + w(6)]),
+    A((3, 2), [w(26) + 'H' + w(5)] + [sp(26) + 'H' + sp(4) + '#'] * 7 +
+              [sp(11) + 'a' + sp(14) + 'H' + sp(4) + '#',
+               sp(10) + w(4) + sp(12) + 'H' + sp(4) + '#',
+               sp(10) + w(4) + sp(12) + 'H' + sp(4) + '#',
+               sp(4) + 'q' + sp(5) + w(4) + sp(12) + 'H' + sp(4) + '#',
+               F, F, F]),
+    A((3, 1), [w(10) + 'H' + w(21),
+               '#' + sp(9) + 'H  r' + sp(17) + '#',
+               '#' + sp(9) + 'H' + sp(20) + '#',
+               '#' + sp(9) + 'H' + sp(20) + '#',
+               '#' + sp(7) + w(9) + sp(4) + '|' + sp(9) + '#',
+               '#' + sp(30) + '#', '#' + sp(30) + '#', '#' + sp(30) + '#',
+               '#' + sp(13) + 'b' + sp(16) + '#',
+               '#' + sp(30) + '#',
+               '#' + sp(19) + 'n' + sp(10) + '#',
+               '#' + sp(20) + '|' + sp(9) + '#',
+               w(26) + 'H' + w(5), w(26) + 'H' + w(5), w(26) + 'H' + w(5)]),
+    A((3, 0), ['#' + sp(30) + '#',
+               '#' + sp(17) + 'XX' + sp(4) + 'XX' + sp(5) + '#', '#' + sp(17) + 'XX' + sp(4) + 'XX' + sp(5) + '#'] +
+              ['#' + sp(30) + '#'] * 6 +
+              ['#' + sp(30) + 'D', '#' + sp(30) + 'D',
+               '#' + sp(4) + 'h' + sp(25) + 'D',
+               w(10) + 'H' + w(3) + '>' * 15 + w(3), w(10) + 'H' + w(21), w(10) + 'H' + w(21)]),
+    A((4, 0), ['#' + sp(30) + '#'] * 9 +
+              [sp(3) + '======' + sp(14) + '======' + sp(2) + '#',
+               sp(31) + '#',
+               sp(22) + 'K' + sp(8) + '#',
+               F, F, F], newSec=True, boss='iron'),
+])
 
-write(os.path.join(os.path.dirname(__file__), '..', 'src', 'stages_w8.js'), 7, [s81, s82, s83], 'World 8: Furnace Bastion')
+write(os.path.join(os.path.dirname(__file__), '..', 'src', 'stages_w8.js'), 7, [s81, s82, s83], 'World 8: Iron Foundry (rebuilt)')

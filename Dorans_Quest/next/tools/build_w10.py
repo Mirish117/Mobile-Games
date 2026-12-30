@@ -1,41 +1,126 @@
-"""World 10: Hallowed Necropolis, the final world. Dark crypts, crumbling tombs, tomb-lid crushers, and a last gauntlet
-that brings back every hazard before the Hollow Night King."""
+"""World 10: Hallowed Necropolis (rebuilt), the final world. A moonlit graveyard down into dark catacombs that double back
+under it, bone bridges and a belfry to the Bone Knight, then the Processional Way: tomb-lid crushers, a lightning
+cloister, a wind-swept bridge and a timed-block crypt before the Hollow Night King."""
 import sys, os
 sys.path.insert(0, os.path.dirname(__file__))
-from painter import S, stage, write
+from painter import A, stage, write
 
-# ── 10-1 Crypt Traps ──
-a0 = S((0, 0)).wallL(0).floor(12).put(3, 11, 'P').put(13, 11, 'g').put(19, 11, 'g').beam(15, 9, 5).coins(15, 8, 3).put(26, 11, 'w').put(22, 4, 'b')
-a1 = S((1, 0)).floor(12).fill(6, 12, 12, 12, 'x').pit(6, 12, 13).spikes(6, 12, 14).put(16, 11, 'q').crusher(20, 3).fill(24, 12, 28, 12, 'x').pit(24, 28, 13).spikes(24, 28, 14).put(9, 7, 'r')
-a2 = S((2, 0)).floor(12).put(6, 11, 'a').block(5, 12, 3).put(14, 11, 'g').pit(26, 28).wallR(31).put(20, 11, 'h').put(18, 7, 'F')
-b0 = (S((2, 1), dark=True).fill(0, 0, 25, 0).fill(29, 0, 31, 0).wallL(0).wallR(31).block(20, 4, 11).block(7, 8, 10).put(12, 7, 'g').put(14, 3, 'b')
-      .floor(12).pit(2, 4).put(29, 10, 't').put(9, 5, 'r').spikes(10, 18, 12).floor(13, 10, 18))
-c0 = S((2, 2), dark=True).ceil(2).clear(2, 0, 4, 2).wallL(0).floor(12).put(6, 11, 'C').put(14, 11, 'g').put(18, 3, 's').put(22, 11, 'o').crusher(25, 3)
-c1 = (S((3, 2), dark=True).ceil(2).floor(12, 0, 3).spikes(4, 25).floor(13, 4, 25).floor(12, 26, 31).put(5, 10, '1').put(9, 9, '2').put(13, 9, '3')
-      .put(17, 9, '1').put(21, 10, '2').put(15, 4, 'b').put(14, 6, 'r'))
-c2 = S((4, 2)).ceil(2).floor(12).wallR(31).put(6, 11, 'q').put(12, 7, 'F').put(20, 11, 'g').put(27, 11, 'G').put(16, 3, 's')
-s101 = stage('10-1', 'Crypt Traps', 'graveyard', 'necropolis', 'Crumbling tombs in the dark', [a0, a1, a2, b0, c0, c1, c2])
+F = '#' * 32
+def sp(n): return ' ' * n
+def w(n): return '#' * n
+def ice(n): return 'I' * n
 
-# ── 10-2 Tomb Bridges: up the mausoleum to the Bone Knight ──
-d0 = S((0, 3)).wallL(0).floor(12).put(3, 11, 'P').put(12, 11, 'g').put(20, 11, 'w').beam(14, 9, 4).coins(14, 8, 2).crusher(24, 3)
-d1 = S((1, 3)).floor(12).block(14, 0, 6, 9).ladder(16, 0, 11).wallR(31).put(25, 11, 'a').put(6, 11, 'q').put(24, 7, 'r').beam(22, 9, 4).put(10, 11, 'C')
-v1 = (S((1, 2), dark=True).wallL(0).wallR(31).fill(0, 0, 31, 0).fill(0, 14, 31, 14).ladder(16, 11, 14).block(12, 11, 9).put(16, 11, 'H')
-      .fill(5, 8, 10, 8, 'x').fill(13, 5, 18, 5, 'x').block(20, 3, 6).ladder(23, 0, 2).put(28, 7, 'b').put(7, 6, 'r').spikes(1, 11, 13).spikes(21, 30, 13).put(30, 10, 't'))
-v2 = (S((1, 1)).wallL(0).wallR(31).fill(0, 0, 31, 0).fill(0, 14, 31, 14).ladder(23, 10, 14).block(20, 10, 8).put(23, 10, 'H')
-      .put(17, 9, '1').put(13, 8, '2').put(9, 7, '3').block(2, 6, 5).ladder(4, 0, 5).put(14, 3, 'F').spikes(1, 19, 13).put(26, 4, 'h'))
-e0 = S((1, 0)).wallL(0).floor(12).ladder(4, 12, 14).put(9, 11, 'C').put(18, 11, 'g').crusher(14, 2).put(26, 11, 'w').put(22, 4, 'b')
-e1 = S((2, 0)).floor(12).door(31).fill(31, 0, 31, 8).put(6, 11, 'q').fill(12, 12, 15, 12, 'x').pit(12, 15, 13).spikes(12, 15, 14).put(22, 11, 'a').put(27, 10, 'h').put(13, 7, 'r').beam(12, 9, 4)
-mb10 = S((3, 0), newSec=True, boss='boneknight').floor(12).fill(0, 0, 0, 8).wallR(31).door(31).beam(5, 9, 4).beam(23, 9, 4).put(16, 11, 'k')
-x10 = S((4, 0), newSec=True).floor(12).fill(0, 0, 0, 8).wallR(31).coins(10, 11, 3).put(25, 11, 'G')
-s102 = stage('10-2', 'Tomb Bridges', 'graveyard', 'necropolis', 'Mini-boss: Bone Knight', [d0, d1, v1, v2, e0, e1, mb10, x10])
+# ── 10-1 Crypt Traps: graveyard, down the bone shaft, back under the graves, out through the deep crypt ──
+s101 = stage('10-1', 'Crypt Traps', 'graveyard', 'necropolis', 'Down into the catacombs', [
+    A((0, 0), ['#', '#', '#' + sp(25) + 's', '#', '#' + sp(17) + 'b', '#', '#', '#',
+               '#' + sp(12) + '$ $ $', '#', '#',
+               '#  P' + sp(6) + '#' + sp(5) + '#' + sp(5) + 'g',
+               F, F, F]),
+    A((1, 0), ['', '', '', '', '', '', '', '', sp(12) + 'a',
+               sp(11) + w(3) + sp(2) + 'r',
+               sp(11) + w(3),
+               sp(11) + w(3) + sp(6) + 'g',
+               w(6) + sp(3) + w(6) + sp(3) + w(6) + sp(3) + w(5),
+               w(6) + sp(3) + w(6) + sp(3) + w(6) + sp(3) + w(5),
+               w(6) + sp(3) + w(6) + sp(3) + w(6) + sp(3) + w(5)]),
+    A((2, 0), [sp(31) + '#'] * 3 + [sp(20) + w(12), sp(20) + w(12)] + [sp(20) + '#' + sp(10) + '#'] * 4 +
+              [sp(31) + '#', sp(31) + '#',
+               sp(8) + 'q' + sp(14) + 'h' + sp(7) + '#',
+               w(26) + 'H' + w(5), w(26) + 'H' + w(5), w(26) + 'H' + w(5)]),
+    A((2, 1), [w(26) + 'H' + w(5),
+               '#' + sp(25) + 'H' + sp(4) + '#',
+               '#' + sp(10) + 'b' + sp(14) + 'H' + sp(4) + '#',
+               '#' + sp(25) + 'H' + sp(4) + '#',
+               '#' + sp(25) + 'H' + sp(4) + '#',
+               '#' + sp(17) + w(13) + '#',
+               '#' + sp(7) + 'r' + sp(22) + '#',
+               '#' + sp(30) + '#', '#' + sp(30) + '#',
+               '# ' + w(2) + 'H' + w(11) + sp(15) + '#',
+               '#' + sp(3) + 'H' + sp(26) + '#',
+               '#' + sp(3) + 'H' + sp(5) + 'g' + sp(20) + '#',
+               w(4) + 'H' + w(13) + '^' * 12 + w(2), w(4) + 'H' + w(27), w(4) + 'H' + w(27)], dark=True),
+    A((2, 2), [w(4) + 'H' + w(27),
+               sp(4) + 'H' + sp(9) + 'XX' + sp(15) + '#', sp(4) + 'H' + sp(9) + 'XX' + sp(15) + '#'] +
+              [sp(4) + 'H' + sp(26) + '#'] * 6 +
+              [sp(4) + 'H' + sp(17) + 'r' + sp(8) + '#',
+               sp(4) + 'H' + sp(15) + w(5) + sp(6) + '#',
+               sp(4) + 'H' + sp(15) + w(5) + sp(6) + '#',
+               F, F, F], dark=True),
+    A((1, 2), [F, '#' + sp(11) + 'XX' + sp(6) + 'XX', '#' + sp(11) + 'XX' + sp(6) + 'XX', '#', '#', '#', '#', '#', '#', '#', '#',
+               '#' + sp(8) + 'g' + sp(8) + 'g',
+               w(3) + sp(4) + w(25), w(3) + sp(4) + w(25), w(3) + sp(4) + w(25)], dark=True),
+    A((1, 3), [w(3) + sp(4) + w(25), '#', '#' + sp(15) + 's', '#', '#', '#', '#', '#', '#', '#', '#',
+               '#' + sp(10) + 'C' + sp(8) + 'q',
+               F, F, F], dark=True),
+    A((2, 3), [sp(7) + w(17), sp(7) + w(17), sp(7) + 'v' * 17, '', '',
+               sp(8) + '|' + sp(4) + '|' + sp(5) + '|', '', '', '', '',
+               sp(7) + 'n' + sp(4) + 'n' + sp(5) + 'n',
+               sp(8) + '|' + sp(4) + '|' + sp(5) + '|',
+               w(6) + sp(18) + w(8), w(6) + sp(18) + w(8), w(6) + sp(18) + w(8)], dark=True),
+    A((3, 3), [F] + [sp(31) + '#'] * 10 + [sp(10) + 'g' + sp(8) + 'g' + sp(7) + 'G' + sp(3) + '#', F, F, F], dark=True),
+])
 
-# ── 10-3 Processional Way: every hazard, then the Hollow Night King ──
-f0 = S((0, 0)).wallL(0).floor(12).put(3, 11, 'P').put(12, 11, 'g').crusher(16, 3).put(24, 11, 'q').put(20, 0, 'L').coins(8, 8, 3)
-f1 = S((1, 0)).floor(12).spikes(4, 27).floor(13, 4, 27).put(5, 10, '1').put(9, 9, '2').put(13, 9, '3').put(17, 9, '1').put(21, 10, '2').put(25, 9, '3').put(15, 5, 'F').put(14, 6, 'r')
-f2 = S((2, 0), dark=True).floor(12).put(4, 11, 'C').put(10, 11, 'g').put(16, 7, 'F').put(22, 11, 'o').put(26, 3, 's').crusher(28, 3)
-f3 = S((3, 0), wind=1).floor(12).pit(4, 26).put(5, 10, '|').put(6, 10, 'm').put(16, 10, '|').put(16, 9, '|').put(17, 9, 'm').put(26, 9, '|').put(16, 3, 'b').put(16, 6, 'r')
-f4 = S((4, 0)).floor(12).put(4, 11, 'C').put(10, 11, 'q').put(16, 0, 'L').put(22, 11, 'a').put(27, 10, 'h').door(31).fill(31, 0, 31, 8).put(13, 7, 'r').beam(12, 9, 4)
-bs10 = S((5, 0), newSec=True, boss='nightking').floor(12).fill(0, 0, 0, 8).wallR(31).beam(5, 9, 4).beam(23, 9, 4).beam(13, 6, 6).put(22, 11, 'K')
-s103 = stage('10-3', 'Processional Way', 'graveyard', 'necropolis', 'Final boss: Hollow Night King', [f0, f1, f2, f3, f4, bs10], bossSong='finale')
+# ── 10-2 Tomb Bridges: the mausoleum row, the bridge of bones, up the belfry to the Bone Knight ──
+s102 = stage('10-2', 'Tomb Bridges', 'graveyard', 'necropolis', 'Mini-boss: Bone Knight', [
+    A((0, 1), ['#', '#', '#', '#' + sp(25) + 's', '#', '#', '#' + sp(14) + 'r', '#', '#' + sp(14) + 'a',
+               '#' + sp(13) + w(3), '#' + sp(13) + w(3),
+               '#  P' + sp(10) + w(3) + sp(6) + 'g',
+               F, F, F]),
+    A((1, 1), ['', '', '', '', '', '', '', sp(9) + 'F' + sp(10) + 'F', sp(15) + 'r', '', '',
+               sp(5) + '=' * 9 + sp(2) + '=' * 9,
+               w(4) + sp(23) + w(5), w(4) + sp(23) + w(5), w(4) + sp(23) + w(5)]),
+    A((2, 1), [w(24) + 'H' + w(7),
+               sp(18) + 'XX' + sp(4) + 'H' + sp(6) + '#', sp(18) + 'XX' + sp(4) + 'H' + sp(6) + '#'] +
+              [sp(24) + 'H' + sp(6) + '#'] * 8 +
+              [sp(8) + 'q' + sp(15) + 'H' + sp(6) + '#',
+               F, F, F]),
+    A((2, 0), ['#', '#', '#', '#    r', '#', '#', '#  ======', '#', '#', '#' + sp(8) + '======', '#',
+               '#' + sp(17) + 'g',
+               w(24) + 'H' + w(7), w(24) + 'H' + w(7), w(24) + 'H' + w(7)]),
+    A((3, 0), [sp(31) + '#'] * 8 + [sp(16) + 'F' + sp(14) + '#',
+               sp(31) + 'D', sp(31) + 'D',
+               sp(5) + 'C' + sp(17) + 'w' + sp(7) + 'D',
+               F, F, F]),
+    A((4, 0), ['#' + sp(30) + '#'] * 9 + [sp(31) + 'D',
+               sp(7) + w(4) + sp(10) + w(4) + sp(6) + 'D',
+               sp(7) + w(4) + sp(4) + 'k' + sp(5) + w(4) + sp(6) + 'D',
+               F, F, F], newSec=True, boss='boneknight'),
+    A((5, 0), ['#' + sp(30) + '#'] * 9 + [sp(27) + 'G' + sp(3) + '#',
+               sp(24) + w(8),
+               sp(10) + '$ $' + sp(5) + w(14),
+               F, F, F], newSec=True),
+])
 
-write(os.path.join(os.path.dirname(__file__), '..', 'src', 'stages_w10.js'), 9, [s101, s102, s103], 'World 10: Hallowed Necropolis')
+# ── 10-3 Processional Way: every trick at once, then the Hollow Night King ──
+s103 = stage('10-3', 'Processional Way', 'graveyard', 'necropolis', 'Final boss: Hollow Night King', [
+    A((0, 0), ['#' + sp(13) + w(9)] * 5 + ['#' + sp(15) + 'j' + sp(2) + 'j', '#', '#', '#',
+               '#' + sp(17) + 'r', '#',
+               '#  P' + sp(20) + 'g',
+               w(10) + ice(14) + w(8), F, F]),
+    A((1, 0), ['', sp(8) + 'XX' + sp(3) + 'XX' + sp(3) + 'XX' + sp(3) + 'XX', sp(8) + 'XX' + sp(3) + 'XX' + sp(3) + 'XX' + sp(3) + 'XX',
+               '', '', '', '', '', '', sp(16) + 'r', '',
+               sp(28) + 'g',
+               w(11) + '^^' + w(3) + '^^' + w(3) + '^^' + w(9), F, F]),
+    A((2, 0), [F, F, sp(7) + 'L' + sp(5) + 'L' + sp(5) + 'L' + sp(5) + 'L', '', '', '', '', '', '', '', '',
+               sp(10) + 'g' + sp(11) + 'g',
+               F, F, F], dark=True),
+    A((3, 0), [sp(15) + 'L', '', '', '', '', '', '', sp(9) + 'r', '', '',
+               sp(3) + '|m' + sp(9) + '|m' + sp(10) + '|',
+               '',
+               w(4) + sp(24) + w(4), w(4) + sp(24) + w(4), w(4) + sp(24) + w(4)], wind=-1),
+    A((4, 0), ['', '', '', '', '', '', '', '', sp(11) + '2', sp(19) + '1',
+               sp(7) + '1' + sp(7) + '3' + sp(7) + '2',
+               '',
+               w(5) + '^' * 22 + w(5), F, F], dark=True),
+    A((5, 0), [sp(31) + '#'] * 8 + [sp(19) + 'a' + sp(11) + '#',
+               sp(18) + w(3) + sp(10) + 'D', sp(18) + w(3) + sp(10) + 'D',
+               sp(4) + 'C' + sp(3) + 'h' + sp(9) + w(3) + sp(10) + 'D',
+               F, F, F]),
+    A((6, 0), ['#' + sp(30) + '#'] * 9 +
+              [sp(4) + '====' + sp(15) + '====' + sp(4) + '#',
+               sp(13) + w(6) + sp(12) + '#',
+               sp(13) + w(6) + sp(3) + 'K' + sp(8) + '#',
+               F, F, F], newSec=True, boss='nightking'),
+], bossSong='finale')
+
+write(os.path.join(os.path.dirname(__file__), '..', 'src', 'stages_w10.js'), 9, [s101, s102, s103], 'World 10: Hallowed Necropolis (rebuilt)')

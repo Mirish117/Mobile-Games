@@ -1,7 +1,7 @@
 'use strict';
 /* App shell: boots Phaser at the device's pixel density, loads art, runs the HTML menus (title, stage select,
    pause, results), the HUD and the save file. */
-const BUILD_NEXT = 22;
+const BUILD_NEXT = 23;
 const SAVE_KEY_NEXT = 'dq_next_v1';
 const $ = id => document.getElementById(id);
 const HEART_SVG = '<svg viewBox="0 0 20 18"><path d="M10 17 C2 11 0 7 3 3.5 C5.5 1 8.5 2 10 4.5 C11.5 2 14.5 1 17 3.5 C20 7 18 11 10 17Z" fill="#ff4a5a" stroke="#4a0a14" stroke-width="1.4"/><ellipse cx="6.5" cy="6" rx="2" ry="1.2" fill="rgba(255,255,255,0.6)" transform="rotate(-35 6.5 6)"/></svg>';

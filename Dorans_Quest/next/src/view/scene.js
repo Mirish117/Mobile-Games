@@ -69,7 +69,7 @@ class PlayScene extends Phaser.Scene {
     this.pWindR = this.add.particles(0, 0, 'streak', { emitting: false, lifespan: 900, speedX: { min: 300, max: 440 }, scale: 0.35, alpha: { start: 0.55, end: 0 } }); this.fxLayer.add(this.pWindR);
     this.pWindL = this.add.particles(0, 0, 'streak', { emitting: false, lifespan: 900, speedX: { min: -440, max: -300 }, scale: 0.35, alpha: { start: 0.55, end: 0 } }); this.fxLayer.add(this.pWindL);
     this.aura = this.add.image(0, 0, 'glow').setBlendMode(Phaser.BlendModes.ADD).setDepth(51).setVisible(false); this.worldLayer.add(this.aura);
-    this.trauma = 0; this.acc = 0; this.paused = false; this.lastSec = -1; this.bgMode = -1;
+    this.trauma = 0; this.acc = 0; this.darkA = 0; this.paused = false; this.lastSec = -1; this.bgMode = -1;
     this.scale.on('resize', this.onResize, this); this.onResize();
     this.events.once('shutdown', () => { this.scale.off('resize', this.onResize, this); AUDIO.setMuffle(false); });
     this.app.onStageStart(this);
@@ -229,7 +229,9 @@ class PlayScene extends Phaser.Scene {
     const sec = G.sec;
     if (G.riseY != null) { this.rise.setVisible(true).setPosition(sec.x0, G.riseY).setSize(sec.x1 - sec.x0, sec.y1 + 40 - G.riseY); this.riseTop.setVisible(true).setPosition(sec.x0, G.riseY + 2).setSize(sec.x1 - sec.x0, 10); this.riseTop.tilePositionX = f * 0.6; }
     else { this.rise.setVisible(false); this.riseTop.setVisible(false); }
-    this.dark.setVisible(!!sec.dark && !p.dead); if (sec.dark) this.dark.setPosition(this.ix(p) + p.w / 2, this.iy(p) + p.h / 2).setDisplaySize(820, 820);
+    // darkness fades in and out as Doran crosses into or out of a dark screen
+    this.darkA = (this.darkA || 0) + ((G.dark && !p.dead ? 1 : 0) - (this.darkA || 0)) * 0.12;
+    this.dark.setVisible(this.darkA > 0.02); if (this.darkA > 0.02) this.dark.setAlpha(this.darkA).setPosition(this.ix(p) + p.w / 2, this.iy(p) + p.h / 2).setDisplaySize(820, 820);
     if (G.water) { this.waterTint.setPosition(camX - 20, camY - 20).setSize(this.viewW + 40, VIEW_H + 40); if (f % 14 === 0) this.pBub.explode(1, camX + Math.random() * this.viewW, camY + VIEW_H + 4); }
     if (G.wind && f % 3 === 0 && Math.abs(G.wind) > 0.2) { const wr = G.wind > 0; (wr ? this.pWindR : this.pWindL).explode(1, wr ? camX - 30 : camX + this.viewW + 30, camY + 20 + Math.random() * 190); }
     // the Arcane Blade's glow on Doran's sword hand
